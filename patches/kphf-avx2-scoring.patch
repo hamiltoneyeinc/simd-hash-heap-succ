@@ -1,0 +1,334 @@
+From 7c0f6d3353ba38722084cc06ee7a0ff5080c5e57 Mon Sep 17 00:00:00 2001
+From: Christopher Hamilton <christopher.hamilton@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 11:03:59 -0500
+Subject: [PATCH] perf(kphf): accelerate SortBump 255-seed scoring with
+ bit-identical AVX2
+
+---
+ kphf/src/lib.rs        |  51 +++++++++--
+ kphf/src/simd_score.rs | 188 +++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 234 insertions(+), 5 deletions(-)
+ create mode 100644 kphf/src/simd_score.rs
+
+diff --git a/kphf/src/lib.rs b/kphf/src/lib.rs
+index 01e4054..5eea134 100644
+--- a/kphf/src/lib.rs
++++ b/kphf/src/lib.rs
+@@ -5,6 +5,9 @@ use std::{
+ };
+ use sux::{traits::BitVecOpsMut, utils::prefetch_index};
+ 
++#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++mod simd_score;
++
+ pub trait KphfT {
+     fn name(&self) -> &'static str;
+     fn new(&self, keys: &[u32]) -> Self;
+@@ -50,6 +53,7 @@ impl Key for u64 {
+ }
+ 
+ #[derive(Clone)]
++#[cfg_attr(test, derive(Debug, PartialEq))]
+ pub struct KptrHash<const MODE: u8 = { Mode::SortBump as u8 }, const K: usize = 8> {
+     /// Fill ratio
+     pub alpha: f32,
+@@ -155,6 +159,16 @@ impl<const MODE: u8, const K: usize> KptrHash<MODE, K> {
+     }
+ 
+     pub fn new<T: Key>(alpha: f32, bits_per_key: f32, keys: &[T]) -> Option<Self> {
++        Self::new_with(alpha, bits_per_key, keys, &mut rand::random, true)
++    }
++
++    fn new_with<T: Key>(
++        alpha: f32,
++        bits_per_key: f32,
++        keys: &[T],
++        next_salt: &mut impl FnMut() -> u64,
++        simd: bool,
++    ) -> Option<Self> {
+         let n = keys.len();
+         // bins
+         let num_bins = ((n as f32 / alpha) as usize).div_ceil(K) + PADDING;
+@@ -175,10 +189,15 @@ impl<const MODE: u8, const K: usize> KptrHash<MODE, K> {
+             bumped: None,
+             salt: 0, // initialized in build.
+         };
+-        kphf.build(keys).map(|_| kphf)
++        kphf.build(keys, next_salt, simd).map(|_| kphf)
+     }
+ 
+-    fn build<T: Key>(&mut self, keys: &[T]) -> Option<()> {
++    fn build<T: Key>(
++        &mut self,
++        keys: &[T],
++        next_salt: &mut impl FnMut() -> u64,
++        simd: bool,
++    ) -> Option<()> {
+         let start = std::time::Instant::now();
+         let mode = Mode::from(MODE);
+         let sort = matches!(mode, Mode::Sort | Mode::SortBump | Mode::SortBumpGreedy);
+@@ -187,6 +206,11 @@ impl<const MODE: u8, const K: usize> KptrHash<MODE, K> {
+             Mode::LinearBump | Mode::SortBump | Mode::LinearBumpGreedy | Mode::SortBumpGreedy
+         );
+         let greedy = matches!(mode, Mode::LinearBumpGreedy | Mode::SortBumpGreedy);
++        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++        let use_avx2 =
++            simd && !greedy && matches!(K, 8 | 16) && std::is_x86_feature_detected!("avx2");
++        #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
++        let use_avx2 = false;
+ 
+         let n = self.n;
+ 
+@@ -198,7 +222,7 @@ impl<const MODE: u8, const K: usize> KptrHash<MODE, K> {
+             if attempt == 10 {
+                 return None;
+             }
+-            self.salt = rand::random();
++            self.salt = next_salt();
+ 
+             // 1. count keys per bucket
+             let mut bucket_sizes = vec![0; self.num_buckets + 1];
+@@ -295,7 +319,8 @@ impl<const MODE: u8, const K: usize> KptrHash<MODE, K> {
+                 let mut max_count: usize;
+                 let mut counts = vec![0i64; K + 1];
+ 
+-                'seed: for seed in 0..256_usize {
++                // AVX2 scores all 128 shifts of a base at once.
++                'seed: for seed in (0..256_usize).step_by(if use_avx2 { 128 } else { 1 }) {
+                     if seed % 128 == 0 {
+                         mask = u128::MAX;
+                         bins.clear();
+@@ -340,6 +365,20 @@ impl<const MODE: u8, const K: usize> KptrHash<MODE, K> {
+                         }
+                         // eprintln!("Bin sizes for seed {seed}: {}", bins.len());
+                     }
++                    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
++                    if use_avx2 {
++                        // Only the first legal shift per base matters in the first bucket.
++                        if i == 0 {
++                            mask &= if bump && seed == 0 { 2 } else { 1 };
++                        } else if bump && seed == 0 {
++                            mask &= !1;
++                        }
++                        // SAFETY: AVX2 was detected before the bucket loop.
++                        unsafe {
++                            simd_score::score::<K>(&bin_sizes, &bin_counts, mask, seed, &mut best)
++                        }
++                        continue 'seed;
++                    }
+                     if bump && seed == 0 {
+                         // this one is reserved for bumping, but we need it for the target bins.
+                         continue 'seed;
+@@ -450,12 +489,14 @@ impl<const MODE: u8, const K: usize> KptrHash<MODE, K> {
+                     );
+                 }
+                 assert!(bumped < n, "Too many bumped keys: {bumped} out of {n}.");
+-                self.bumped = Some(Box::new(Self::new::<T>(
++                self.bumped = Some(Box::new(Self::new_with(
+                     // use a lazy load factor for fallback
+                     0.5,
+                     // double the bits/key for bumped keys
+                     2.0 * self.bits_per_key,
+                     &bumped_keys,
++                    next_salt,
++                    simd,
+                 )?));
+             }
+             return Some(());
+diff --git a/kphf/src/simd_score.rs b/kphf/src/simd_score.rs
+new file mode 100644
+index 0000000..acc6ac3
+--- /dev/null
++++ b/kphf/src/simd_score.rs
+@@ -0,0 +1,188 @@
++#[cfg(target_arch = "x86")]
++use std::arch::x86::*;
++#[cfg(target_arch = "x86_64")]
++use std::arch::x86_64::*;
++
++// Adding c keys to a bin of size s costs 2^s + ... + 2^(s+c-1).
++// Store the low and high bytes separately, repeated in each 128-bit shuffle lane.
++static COST: [[__m256i; 2]; 17] = {
++    let mut table = [[[0u8; 32]; 2]; 17];
++    let mut c = 1;
++    while c <= 16 {
++        let mut i = 0;
++        while i < 32 {
++            let cost = ((1u32 << c) - 1) << (i % 16);
++            table[c][0][i] = cost as u8;
++            table[c][1][i] = (cost >> 8) as u8;
++            i += 1;
++        }
++        c += 1;
++    }
++    // SAFETY: Each row is exactly 32 bytes and all bit patterns are valid.
++    unsafe { std::mem::transmute(table) }
++};
++
++#[target_feature(enable = "avx2")]
++pub(super) unsafe fn score<const K: usize>(
++    sizes: &[u8],
++    groups: &[(usize, usize)],
++    mask: u128,
++    base: usize,
++    best: &mut (usize, i64, usize),
++) {
++    debug_assert!(matches!(K, 8 | 16));
++    // SAFETY: Caller verified AVX2; every occupancy byte in bin_sizes is in 0..=K (<= 16 <= 127).
++    unsafe {
++        let zero = _mm256_setzero_si256();
++        for offset in (0..128).step_by(32) {
++            let mut valid = (mask >> offset) as u32;
++            if valid == 0 {
++                continue;
++            }
++            let mut totals = [0i64; 32];
++            // Each group contributes at most 65535, so 65536 fit in a u32.
++            for chunk in groups.chunks(1 << 16) {
++                let mut sums = [zero; 4];
++                let mut bad = zero;
++                for &(bi, c) in chunk {
++                    // The final group is not included in the builder's max_count.
++                    let Some(limit) = K.checked_sub(c) else {
++                        return;
++                    };
++                    // PADDING reserves all 128 shifts, even for the last bin.
++                    let window = &sizes[bi + offset..][..32];
++                    let s = _mm256_loadu_si256(window.as_ptr().cast());
++                    let limit = _mm256_set1_epi8(limit as i8);
++                    bad = _mm256_or_si256(bad, _mm256_cmpgt_epi8(s, limit));
++                    let lo = _mm256_shuffle_epi8(COST[c][0], s);
++                    let hi = if K == 8 {
++                        zero
++                    } else {
++                        _mm256_shuffle_epi8(COST[c][1], s)
++                    };
++                    let a = _mm256_unpacklo_epi8(lo, hi);
++                    let b = _mm256_unpackhi_epi8(lo, hi);
++                    sums[0] = _mm256_add_epi32(sums[0], _mm256_unpacklo_epi16(a, zero));
++                    sums[1] = _mm256_add_epi32(sums[1], _mm256_unpackhi_epi16(a, zero));
++                    sums[2] = _mm256_add_epi32(sums[2], _mm256_unpacklo_epi16(b, zero));
++                    sums[3] = _mm256_add_epi32(sums[3], _mm256_unpackhi_epi16(b, zero));
++                }
++                valid &= !(_mm256_movemask_epi8(bad) as u32);
++                // Unpacking operates independently in each 128-bit half.
++                for (j, sum) in sums.into_iter().enumerate() {
++                    let lanes: [u32; 8] = std::mem::transmute(sum);
++                    for (i, x) in lanes.into_iter().enumerate() {
++                        totals[16 * (i / 4) + 4 * j + i % 4] += i64::from(x);
++                    }
++                }
++            }
++            // Visit shifts in seed order so the first minimum wins ties.
++            while valid != 0 {
++                let i = valid.trailing_zeros() as usize;
++                if totals[i] < best.1 {
++                    *best = (0, totals[i], base + offset + i);
++                }
++                valid &= valid - 1;
++            }
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::score;
++    use crate::{KptrHash, Mode, space_lower_bound};
++    use rand::{RngExt, SeedableRng, rngs::StdRng};
++
++    fn check_scores<const K: usize>() {
++        if !std::is_x86_feature_detected!("avx2") {
++            return;
++        }
++        let mut rng = StdRng::seed_from_u64(42);
++        for trial in 0..1000 {
++            let mut expected = (usize::MAX, i64::MAX, usize::MAX);
++            let mut actual = expected;
++            let mut sizes = [0u8; 256];
++            if trial % 10 != 0 {
++                sizes.fill_with(|| rng.random_range(0..=K as u8));
++            }
++            for base in [0, 128] {
++                let mask = match trial % 7 {
++                    0 => 0,
++                    1 => 1,
++                    2 => 2,
++                    3 => u128::MAX,
++                    _ => rng.random(),
++                };
++                let mut groups = Vec::new();
++                for bi in 0..rng.random_range(0..16) {
++                    groups.push((bi * 8, rng.random_range(1..=3)));
++                }
++                groups.push((128, rng.random_range(1..=K + 1)));
++                // SAFETY: AVX2 support was checked above.
++                unsafe { score::<K>(&sizes, &groups, mask, base, &mut actual) };
++
++                'shift: for d in 0..128 {
++                    if mask & (1 << d) == 0 {
++                        continue;
++                    }
++                    let mut cost = 0;
++                    for &(bi, count) in &groups {
++                        let s = sizes[bi + d] as usize;
++                        if s + count > K {
++                            continue 'shift;
++                        }
++                        for t in s..s + count {
++                            cost += 1i64 << t;
++                        }
++                    }
++                    if cost < expected.1 {
++                        expected = (0, cost, base + d);
++                    }
++                }
++                assert_eq!(actual, expected, "K={K}, trial {trial}, base {base}");
++            }
++        }
++
++        let n = 65_538;
++        let groups: Vec<_> = (0..n).map(|i| (i, K)).collect();
++        let mut best = (usize::MAX, i64::MAX, usize::MAX);
++        // SAFETY: As above. At K=16 this sum exceeds u32::MAX.
++        unsafe { score::<K>(&vec![0; n + 127], &groups, !1, 0, &mut best) };
++        assert_eq!(best, (0, n as i64 * ((1 << K) - 1), 1));
++    }
++
++    #[test]
++    fn scores_match_exhaustive_search() {
++        check_scores::<8>();
++        check_scores::<16>();
++    }
++
++    fn check_build<const M: u8, const K: usize>(alpha: f32, bits: f32) {
++        let keys: Vec<u32> = (0..100_000).collect();
++        let build = |simd| {
++            let mut rng = StdRng::seed_from_u64(42);
++            KptrHash::<M, K>::new_with(alpha, bits, &keys, &mut || rng.random(), simd).unwrap()
++        };
++        let scalar = build(false);
++        let vector = build(true);
++        if M == Mode::SortBump as u8 {
++            assert!(scalar.num_bumped() > 0);
++        }
++        assert_eq!(scalar, vector); // Includes salts, seeds and all bumped levels.
++        for key in keys {
++            assert_eq!(scalar.get(key), vector.get(key));
++        }
++    }
++
++    #[test]
++    fn builds_match_scalar() {
++        if std::is_x86_feature_detected!("avx2") {
++            check_build::<{ Mode::SortBump as u8 }, 8>(0.9, 1.2 * space_lower_bound(8, 0.9));
++            check_build::<{ Mode::SortBump as u8 }, 16>(0.8, 1.2 * space_lower_bound(16, 0.8));
++            check_build::<{ Mode::LinearBump as u8 }, 8>(0.9, 0.3);
++            check_build::<{ Mode::Linear as u8 }, 8>(0.5, 0.5);
++            check_build::<{ Mode::Sort as u8 }, 16>(0.5, 0.5);
++        }
++    }
++}
+-- 
+2.43.0
+

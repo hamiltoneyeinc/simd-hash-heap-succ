@@ -1,0 +1,329 @@
+From f821ce5efc212667d7e69ab94fac1844e583a9c1 Mon Sep 17 00:00:00 2001
+From: Christopher Hamilton <christopher.hamilton@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 11:03:41 -0500
+Subject: [PATCH] feat(quickheap): add BalancedSimdQuickHeap with deterministic
+ ninther and 48-layer cap
+
+---
+ quickheap/src/lib.rs    | 127 ++++++++++++++++++++++++++++++++++++++++
+ quickheap/src/pivots.rs |  27 +++++++++
+ quickheap/src/test.rs   |  86 ++++++++++++++++++++++++++-
+ 3 files changed, 237 insertions(+), 3 deletions(-)
+
+diff --git a/quickheap/src/lib.rs b/quickheap/src/lib.rs
+index 9e57d05..2d893b4 100644
+--- a/quickheap/src/lib.rs
++++ b/quickheap/src/lib.rs
+@@ -4,6 +4,7 @@
+ //! See also the [repo](https://github.com/ragnargrootkoerkamp/quickheap) and [the paper](https://doi.org/10.4230/LIPIcs.ESA.2026.16).
+ //!
+ //! The [`SimdQuickHeap`] is the main entrypoint and supports `u32`, `i32`, `u64`, and `i64` keys.
++//! [`BalancedSimdQuickHeap`] uses deterministic pivots and keeps at most 48 layers.
+ //!
+ //! If your data is larger, the [`KvSimdQuickHeap`] is slightly less efficient but supports key-value pairs `(u32,u32)`, `(i32,i32)`, `(u64, u64)`, and `(i64,i64)`.
+ //!
+@@ -352,6 +353,132 @@ impl<T: ElemT + Default, S: simd::SimdElem<T>, P: VecPivotStrategy<T>> SimdQuick
+     }
+ }
+ 
++/// A key-only [`SimdQuickHeap`] variant with deterministic pivots and at most 48 layers.
++///
++/// Skewed partitions fall back to an exact median. When a split would exceed
++/// the layer limit, the two smallest adjacent layers by combined size are
++/// merged, excluding the active layer containing the minimum.
++pub struct BalancedSimdQuickHeap<T: ElemT, S: simd::SimdElem<T> = Simd> {
++    pivots: Vec<T>,
++    buckets: Vec<Vec<T>>,
++    size: usize,
++    _backend: PhantomData<S>,
++}
++
++impl<T: ElemT, S: simd::SimdElem<T>> Default for BalancedSimdQuickHeap<T, S> {
++    fn default() -> Self {
++        Self::new()
++    }
++}
++
++impl<T: ElemT, S: simd::SimdElem<T>> BalancedSimdQuickHeap<T, S> {
++    const N: usize = LOWEST_LAYER_SIZE;
++    const MAX_PIVOTS: usize = 48;
++
++    /// Create an empty priority queue.
++    pub fn new() -> Self {
++        let pivots = simd::pivot_buffer::<T, S>();
++        assert!(pivots.capacity() >= Self::MAX_PIVOTS + 2 * S::L);
++        Self {
++            pivots,
++            buckets: vec![Vec::new(); Self::MAX_PIVOTS + 1],
++            size: 0,
++            _backend: PhantomData,
++        }
++    }
++
++    /// Return the total capacity over all buckets.
++    pub fn capacity(&self) -> usize {
++        self.buckets.iter().map(Vec::capacity).sum()
++    }
++
++    /// Return the number of elements currently in the priority queue.
++    pub fn len(&self) -> usize {
++        self.size
++    }
++
++    /// Return whether the priority queue contains no elements.
++    pub fn is_empty(&self) -> bool {
++        self.size == 0
++    }
++
++    /// Return the current number of layers, including the initial layer.
++    pub fn layers(&self) -> usize {
++        self.pivots.len() + 1
++    }
++
++    /// Push `t` onto the priority queue.
++    #[inline(never)]
++    pub fn push(&mut self, t: T) {
++        let d = self.pivots.len();
++        // SAFETY: pivot_buffer initializes 128 slots. At most 48 pivots and
++        // up to 16 lanes per load fit without reallocating the buffer.
++        let i = unsafe { simd::push_position::<T, S>(&self.pivots, t) };
++        debug_assert!(i <= d);
++        let bucket = &mut self.buckets[i];
++        if i == d && bucket.len() < Self::N && bucket.last().is_some_and(|&last| t > last) {
++            bucket.insert(bucket.partition_point(|&x| x > t), t);
++        } else {
++            bucket.push(t);
++        }
++        self.size += 1;
++    }
++
++    /// Pop the smallest element from the priority queue.
++    #[inline(never)]
++    pub fn pop(&mut self) -> Option<T> {
++        let mut d = self.pivots.len();
++        if self.buckets[d].len() > Self::N {
++            while self.buckets[d].len() > Self::N {
++                self.partition(d);
++                d = self.pivots.len();
++            }
++            self.buckets[d].sort_unstable_by(|a, b| b.cmp(a));
++        }
++
++        let min = self.buckets[d].pop()?;
++        self.size -= 1;
++        if self.buckets[d].is_empty() && d > 0 {
++            self.pivots.pop();
++            if self.buckets[d - 1].len() <= Self::N {
++                self.buckets[d - 1].sort_unstable_by(|a, b| b.cmp(a));
++            }
++        }
++        Some(min)
++    }
++
++    #[inline(never)]
++    fn partition(&mut self, d: usize) {
++        let [high, low] = &mut self.buckets[d..=d + 1] else {
++            unreachable!()
++        };
++        let n = high.len();
++        let (mut pivot, pos) = pivots::DeterministicNinther::pick(high);
++        VecPartitioning::<T, S>::partition::<{ simd::ONLY_PIVOTS_TO_CUR }>(high, low, pivot, pos);
++
++        // Split equal keys across both layers if necessary to guarantee progress.
++        if high.len().min(low.len()) < (n / 16).max(1) {
++            high.append(low);
++            let m = n / 2;
++            pivot = *high.select_nth_unstable_by(m, |a, b| b.cmp(a)).1;
++            low.extend_from_slice(&high[m..]);
++            high.truncate(m);
++        }
++
++        self.pivots.push(pivot);
++        if self.pivots.len() == Self::MAX_PIVOTS {
++            // Leave the active layer alone and reuse the emptied bucket for the next split.
++            let i = (0..Self::MAX_PIVOTS - 1)
++                .min_by_key(|&i| self.buckets[i].len() + self.buckets[i + 1].len())
++                .unwrap();
++            let mut other = self.buckets.remove(i + 1);
++            self.buckets[i].append(&mut other);
++            self.buckets.push(other);
++            self.pivots.remove(i);
++        }
++    }
++}
++
+ /// The key-value pair SimdQuickHeap implementation
+ ///
+ /// - `T`: the element type.
+diff --git a/quickheap/src/pivots.rs b/quickheap/src/pivots.rs
+index 5f171e8..4262b52 100644
+--- a/quickheap/src/pivots.rs
++++ b/quickheap/src/pivots.rs
+@@ -44,6 +44,33 @@ impl<T: Copy + Ord> VecPivotStrategy<T> for BranchlessMedianOf3 {
+     }
+ }
+ 
++/// Median of the first, middle and last elements for layers shorter than 128,
++/// and Tukey's ninther of nine evenly spaced samples otherwise.
++pub struct DeterministicNinther;
++
++impl<T: Copy + Ord> VecPivotStrategy<T> for DeterministicNinther {
++    #[inline(always)]
++    fn pick(layer: &[T]) -> (T, usize) {
++        use std::hint::select_unpredictable;
++
++        let n = layer.len();
++        let sample = |i: usize| (layer[i], i);
++        let median = |a: (T, usize), b: (T, usize), c: (T, usize)| {
++            let ab = a.0 <= b.0;
++            let bc = b.0 <= c.0;
++            let ac = a.0 <= c.0;
++            select_unpredictable(ab == bc, b, select_unpredictable(ab == ac, c, a))
++        };
++        if n < 128 {
++            return median(sample(0), sample(n / 2), sample(n - 1));
++        }
++
++        let step = n / 9;
++        let triple = |i| median(sample(i), sample(i + step), sample(i + 2 * step));
++        median(triple(0), triple(3 * step), triple(6 * step))
++    }
++}
++
+ pub struct BranchlessMedianOf7;
+ impl<T: Copy + Ord> VecPivotStrategy<T> for BranchlessMedianOf7 {
+     #[inline(always)]
+diff --git a/quickheap/src/test.rs b/quickheap/src/test.rs
+index 86ebe9f..e2a5ebf 100644
+--- a/quickheap/src/test.rs
++++ b/quickheap/src/test.rs
+@@ -1,14 +1,13 @@
+ use std::{cmp::Reverse, collections::BTreeSet};
+ 
+ use crate::simd::SimdElem;
+-use crate::{ElemT, KvSimdQuickHeap, SimdQuickHeap};
++use crate::{BalancedSimdQuickHeap, ElemT, KvSimdQuickHeap, SimdQuickHeap};
+ 
+ /// Element-type capabilities needed by the generators.
+ trait GenElem: ElemT + Copy + Ord + std::fmt::Debug {
+     fn gen_random() -> Self;
+     fn gen_min() -> Self;
+     fn gen_max() -> Self;
+-    #[allow(unused)]
+     fn gen_zero() -> Self;
+     fn wrapping_inc(self) -> Self;
+     fn wrapping_dec(self) -> Self;
+@@ -132,7 +131,18 @@ impl<T: GenElem> Generator<T> for MostlyMinGen {
+     }
+ }
+ 
+-/// Common interface so every workload runs against both heap variants.
++struct AllEqualGen;
++impl<T: GenElem> Generator<T> for AllEqualGen {
++    fn new() -> Self {
++        Self
++    }
++    fn popped(&mut self, _x: T) {}
++    fn get(&mut self) -> T {
++        T::gen_zero()
++    }
++}
++
++/// Common interface so every workload runs against all heap variants.
+ trait TestHeap<T>: Sized {
+     fn new() -> Self;
+     fn push(&mut self, key: T);
+@@ -155,6 +165,21 @@ impl<T: ElemT + GenElem + Default, S: SimdElem<T>> TestHeap<T> for SimdQuickHeap
+     }
+ }
+ 
++impl<T: GenElem, S: SimdElem<T>> TestHeap<T> for BalancedSimdQuickHeap<T, S> {
++    fn new() -> Self {
++        Self::default()
++    }
++    fn push(&mut self, key: T) {
++        self.push(key);
++    }
++    fn pop(&mut self) -> Option<T> {
++        self.pop()
++    }
++    fn len(&self) -> usize {
++        self.len()
++    }
++}
++
+ /// Give each insertion a distinct value and verify every returned key/value pair.
+ /// Equal keys may be returned in any order.
+ struct CheckedKv<T: GenElem, S: SimdElem<T>> {
+@@ -316,6 +341,50 @@ where
+     }
+ }
+ 
++#[test]
++fn deterministic_ninther() {
++    use crate::pivots::{DeterministicNinther, VecPivotStrategy};
++
++    let mut layer: [usize; 128] = std::array::from_fn(|i| i);
++    layer.swap(56, 70);
++    assert_eq!(DeterministicNinther::pick(&layer[..127]), (63, 63));
++    assert_eq!(DeterministicNinther::pick(&layer), (56, 70));
++}
++
++#[test]
++fn decreasing_duplicates() {
++    const N: usize = 65_536;
++    let rounds = (N / 32) as i64;
++    let mut heap = BalancedSimdQuickHeap::<i64>::new();
++    let mut expected = std::collections::BinaryHeap::new();
++    let mut rng = fastrand::Rng::with_seed(0x5eed_2026 ^ N as u64);
++
++    for i in 0..rounds {
++        for _ in 0..17 {
++            heap.push(-i);
++            expected.push(Reverse(-i));
++        }
++        assert_eq!(heap.pop(), expected.pop().map(|v| v.0));
++        assert_eq!(heap.len(), expected.len());
++        assert!(heap.layers() <= 48);
++    }
++    for _ in 0..N / 2 {
++        let x = -rng.i64(0..rounds);
++        heap.push(x);
++        expected.push(Reverse(x));
++    }
++    assert_eq!(heap.len(), N);
++    assert!(heap.capacity() >= N);
++    assert!(heap.layers() <= 48);
++    while let Some(Reverse(x)) = expected.pop() {
++        assert_eq!(heap.pop(), Some(x));
++        assert!(heap.layers() <= 48);
++    }
++    assert!(heap.is_empty());
++    assert_eq!(heap.pop(), None);
++    assert_eq!(heap.layers(), 1);
++}
++
+ #[rustfmt::skip]
+ macro_rules! heap_tests {
+     ($elem:ty, $heap:ty, $l:expr) => {
+@@ -339,6 +408,17 @@ macro_rules! all_tests {
+             use super::*;
+             heap_tests!($elem, SimdQuickHeap<$elem, $simd>, $l);
+         }
++        mod balanced {
++            use super::*;
++            type Heap = BalancedSimdQuickHeap<$elem, $simd>;
++            heap_tests!($elem, Heap, $l);
++
++            #[test]
++            fn all_equal() {
++                heapsort_with_gen::<$elem, Heap, AllEqualGen, $l>();
++                wiggle_with_gen::<$elem, Heap, AllEqualGen, $l>();
++            }
++        }
+         mod kv {
+             use super::*;
+             heap_tests!($elem, CheckedKv<$elem, $simd>, $l);
+-- 
+2.43.0
+

@@ -1,0 +1,1160 @@
+{
+  "affinity": "3",
+  "all_correctness_passed": true,
+  "commits": {
+    "quickheap": "aeced3880300d78768d74d9ee89b118ab3356899",
+    "static-hash-sets": "9264c07d2fce03bfe503779f97ed8bedd0d9a655"
+  },
+  "compiler": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "cpu": "Intel(R) Core(TM) Ultra 7 265",
+  "cpu_flags": "fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdt_a rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni lam wbnoinvd dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq tme rdpid bus_lock_detect movdiri movdir64b fsrm md_clear serialize pconfig arch_lbr ibt flush_l1d arch_capabilities ibpb_exit_to_user",
+  "kphf": {
+    "e4a": [
+      {
+        "alpha": 0.8999999761581421,
+        "bits": 231408,
+        "bits_per_key": 0.231408,
+        "bump_pct": 0.0042,
+        "bumped": 42,
+        "e4b": [
+          {
+            "bits": 231832,
+            "bits_per_key": 0.231832,
+            "bump_pct": 0.0967,
+            "bumped": 967,
+            "factor": 1.5,
+            "levels": [
+              {
+                "buckets": 28909,
+                "bumped_buckets": 100,
+                "n": 1000000,
+                "salt": "83296ef11a49b68e"
+              },
+              {
+                "buckets": 56,
+                "bumped_buckets": 0,
+                "n": 967,
+                "salt": "a4ef922412ec5253"
+              }
+            ],
+            "load": 0.8967837746705216,
+            "max_bin": 8,
+            "nonempty_root_buckets": 28909,
+            "num_bins": 139387,
+            "queries_checked": 1000000,
+            "space_win": false
+          },
+          {
+            "bits": 229048,
+            "bits_per_key": 0.229048,
+            "bump_pct": 0.1616,
+            "bumped": 1616,
+            "factor": 1.4800000190734863,
+            "levels": [
+              {
+                "buckets": 28524,
+                "bumped_buckets": 164,
+                "n": 1000000,
+                "salt": "83296ef11a49b68e"
+              },
+              {
+                "buckets": 93,
+                "bumped_buckets": 0,
+                "n": 1616,
+                "salt": "c65fcc424a741ed1"
+              }
+            ],
+            "load": 0.895742714028764,
+            "max_bin": 8,
+            "nonempty_root_buckets": 28524,
+            "num_bins": 139549,
+            "queries_checked": 1000000,
+            "space_win": false
+          }
+        ],
+        "exact_bump_set": true,
+        "k": 8,
+        "levels": [
+          {
+            "buckets": 28909,
+            "bumped_buckets": 5,
+            "n": 1000000,
+            "salt": "83296ef11a49b68e"
+          },
+          {
+            "buckets": 3,
+            "bumped_buckets": 0,
+            "n": 42,
+            "salt": "b19df1bf8801e2d4"
+          }
+        ],
+        "load": 0.8982724424387019,
+        "max_bin": 8,
+        "n": 1000000,
+        "nonempty_root_buckets": 28908,
+        "ns_per_key": {
+          "avx2": 47.138737,
+          "scalar": 231.550534
+        },
+        "num_bins": 139156,
+        "queries_checked": 1000000,
+        "raw_ns": {
+          "avx2": [
+            47138737,
+            47359650,
+            46369188
+          ],
+          "scalar": [
+            231658870,
+            231071388,
+            231550534
+          ]
+        },
+        "recursive_bit_identity": true,
+        "target_bits_per_key": 0.23127001523971558
+      },
+      {
+        "alpha": 0.800000011920929,
+        "bits": 40680,
+        "bits_per_key": 0.04068,
+        "bump_pct": 0.0972,
+        "bumped": 972,
+        "e4b": [
+          {
+            "bits": 41064,
+            "bits_per_key": 0.041064,
+            "bump_pct": 0.5656,
+            "bumped": 5656,
+            "factor": 1.5,
+            "levels": [
+              {
+                "buckets": 5061,
+                "bumped_buckets": 93,
+                "n": 1000000,
+                "salt": "83296ef11a49b68e"
+              },
+              {
+                "buckets": 58,
+                "bumped_buckets": 0,
+                "n": 5656,
+                "salt": "825cea1ef116f12d"
+              }
+            ],
+            "load": 0.7902589520534089,
+            "max_bin": 16,
+            "nonempty_root_buckets": 5061,
+            "num_bins": 79088,
+            "queries_checked": 1000000,
+            "space_win": false
+          },
+          {
+            "bits": 40664,
+            "bits_per_key": 0.040664,
+            "bump_pct": 0.7459,
+            "bumped": 7459,
+            "factor": 1.4800000190734863,
+            "levels": [
+              {
+                "buckets": 4994,
+                "bumped_buckets": 122,
+                "n": 1000000,
+                "salt": "83296ef11a49b68e"
+              },
+              {
+                "buckets": 75,
+                "bumped_buckets": 0,
+                "n": 7459,
+                "salt": "5b6bcd3dcecf22d2"
+              }
+            ],
+            "load": 0.7880071614090829,
+            "max_bin": 16,
+            "nonempty_root_buckets": 4994,
+            "num_bins": 79314,
+            "queries_checked": 1000000,
+            "space_win": false
+          }
+        ],
+        "exact_bump_set": true,
+        "k": 16,
+        "levels": [
+          {
+            "buckets": 5061,
+            "bumped_buckets": 21,
+            "n": 1000000,
+            "salt": "83296ef11a49b68e"
+          },
+          {
+            "buckets": 10,
+            "bumped_buckets": 0,
+            "n": 972,
+            "salt": "4831fc0c5c66e2ee"
+          }
+        ],
+        "load": 0.7961479179139651,
+        "max_bin": 16,
+        "n": 1000000,
+        "nonempty_root_buckets": 5061,
+        "ns_per_key": {
+          "avx2": 41.845752,
+          "scalar": 207.365986
+        },
+        "num_bins": 78503,
+        "queries_checked": 1000000,
+        "raw_ns": {
+          "avx2": [
+            41817677,
+            41845752,
+            41935588
+          ],
+          "scalar": [
+            205232983,
+            207673292,
+            207365986
+          ]
+        },
+        "recursive_bit_identity": true,
+        "target_bits_per_key": 0.04048500210046768
+      },
+      {
+        "alpha": 0.8999999761581421,
+        "bits": 2312880,
+        "bits_per_key": 0.231288,
+        "bump_pct": 0.00137,
+        "bumped": 137,
+        "e4b": [
+          {
+            "bits": 2317584,
+            "bits_per_key": 0.2317584,
+            "bump_pct": 0.1031,
+            "bumped": 10310,
+            "factor": 1.5,
+            "levels": [
+              {
+                "buckets": 289088,
+                "bumped_buckets": 1049,
+                "n": 10000000,
+                "salt": "d24223dd6a75e8ae"
+              },
+              {
+                "buckets": 596,
+                "bumped_buckets": 0,
+                "n": 10310,
+                "salt": "764d3da927045d5a"
+              }
+            ],
+            "load": 0.898167235865183,
+            "max_bin": 8,
+            "nonempty_root_buckets": 289088,
+            "num_bins": 1391723,
+            "queries_checked": 10000000,
+            "space_win": false
+          },
+          {
+            "bits": 2290032,
+            "bits_per_key": 0.2290032,
+            "bump_pct": 0.17651,
+            "bumped": 17651,
+            "factor": 1.4800000190734863,
+            "levels": [
+              {
+                "buckets": 285233,
+                "bumped_buckets": 1765,
+                "n": 10000000,
+                "salt": "d24223dd6a75e8ae"
+              },
+              {
+                "buckets": 1007,
+                "bumped_buckets": 0,
+                "n": 17651,
+                "salt": "e875873fc0a044e6"
+              }
+            ],
+            "load": 0.8969845532084061,
+            "max_bin": 8,
+            "nonempty_root_buckets": 285232,
+            "num_bins": 1393558,
+            "queries_checked": 10000000,
+            "space_win": false
+          }
+        ],
+        "exact_bump_set": true,
+        "k": 8,
+        "levels": [
+          {
+            "buckets": 289088,
+            "bumped_buckets": 17,
+            "n": 10000000,
+            "salt": "d24223dd6a75e8ae"
+          },
+          {
+            "buckets": 8,
+            "bumped_buckets": 0,
+            "n": 137,
+            "salt": "7219e5a349e73c23"
+          }
+        ],
+        "load": 0.8998113995306584,
+        "max_bin": 8,
+        "n": 10000000,
+        "nonempty_root_buckets": 289086,
+        "ns_per_key": {
+          "avx2": 60.172862,
+          "scalar": 266.8017996
+        },
+        "num_bins": 1389180,
+        "queries_checked": 10000000,
+        "raw_ns": {
+          "avx2": [
+            597578379,
+            630588570,
+            601728620
+          ],
+          "scalar": [
+            2611661965,
+            2668017996,
+            2993552624
+          ]
+        },
+        "recursive_bit_identity": true,
+        "target_bits_per_key": 0.23127001523971558
+      },
+      {
+        "alpha": 0.800000011920929,
+        "bits": 405960,
+        "bits_per_key": 0.040596,
+        "bump_pct": 0.1223,
+        "bumped": 12230,
+        "e4b": [
+          {
+            "bits": 410392,
+            "bits_per_key": 0.0410392,
+            "bump_pct": 0.66939,
+            "bumped": 66939,
+            "factor": 1.5,
+            "levels": [
+              {
+                "buckets": 50607,
+                "bumped_buckets": 1096,
+                "n": 10000000,
+                "salt": "d24223dd6a75e8ae"
+              },
+              {
+                "buckets": 678,
+                "bumped_buckets": 0,
+                "n": 66939,
+                "salt": "9d76eddcdfbddaac"
+              }
+            ],
+            "load": 0.7912654423363726,
+            "max_bin": 16,
+            "nonempty_root_buckets": 50607,
+            "num_bins": 789874,
+            "queries_checked": 10000000,
+            "space_win": false
+          },
+          {
+            "bits": 406184,
+            "bits_per_key": 0.0406184,
+            "bump_pct": 0.82806,
+            "bumped": 82806,
+            "factor": 1.4800000190734863,
+            "levels": [
+              {
+                "buckets": 49932,
+                "bumped_buckets": 1331,
+                "n": 10000000,
+                "salt": "d24223dd6a75e8ae"
+              },
+              {
+                "buckets": 827,
+                "bumped_buckets": 0,
+                "n": 82806,
+                "salt": "9af16e42321fcc23"
+              }
+            ],
+            "load": 0.7892839237387559,
+            "max_bin": 16,
+            "nonempty_root_buckets": 49932,
+            "num_bins": 791857,
+            "queries_checked": 10000000,
+            "space_win": false
+          }
+        ],
+        "exact_bump_set": true,
+        "k": 16,
+        "levels": [
+          {
+            "buckets": 50607,
+            "bumped_buckets": 270,
+            "n": 10000000,
+            "salt": "d24223dd6a75e8ae"
+          },
+          {
+            "buckets": 124,
+            "bumped_buckets": 0,
+            "n": 12230,
+            "salt": "9da571c551287e4c"
+          }
+        ],
+        "load": 0.7981763267286903,
+        "max_bin": 16,
+        "n": 10000000,
+        "nonempty_root_buckets": 50607,
+        "ns_per_key": {
+          "avx2": 49.9920519,
+          "scalar": 257.1390598
+        },
+        "num_bins": 783035,
+        "queries_checked": 10000000,
+        "raw_ns": {
+          "avx2": [
+            499920519,
+            499568781,
+            505959072
+          ],
+          "scalar": [
+            2571390598,
+            2542511882,
+            2577574402
+          ]
+        },
+        "recursive_bit_identity": true,
+        "target_bits_per_key": 0.04048500210046768
+      }
+    ],
+    "exhaustive_bucket_checks": 100000,
+    "mode": "SortBump"
+  },
+  "profile": "release, full LTO, codegen-units=1",
+  "rustflags": "-C target-feature=+avx2,+bmi2,+popcnt",
+  "simdquickheap": {
+    "e3a": [
+      {
+        "balanced_layers": 48,
+        "exact": true,
+        "growth_ops": 2304,
+        "n": 4096,
+        "ns_per_op": {
+          "combined": {
+            "Balanced": 10.747931985294118,
+            "BinaryHeap": 5.319163602941177,
+            "SimdQuickHeap": 11.986443014705882
+          },
+          "growth": {
+            "Balanced": 11.58029513888889,
+            "BinaryHeap": 3.9605034722222223,
+            "SimdQuickHeap": 15.54296875
+          },
+          "scatter": {
+            "Balanced": 9.87939453125,
+            "BinaryHeap": 6.84765625,
+            "SimdQuickHeap": 8.21435546875
+          }
+        },
+        "pops_checked": 4224,
+        "raw_ns": {
+          "Balanced": [
+            [
+              26681,
+              23003
+            ],
+            [
+              26186,
+              20233
+            ],
+            [
+              27117,
+              19658
+            ]
+          ],
+          "BinaryHeap": [
+            [
+              10188,
+              17281
+            ],
+            [
+              9125,
+              14024
+            ],
+            [
+              8157,
+              11097
+            ]
+          ],
+          "SimdQuickHeap": [
+            [
+              38283,
+              18493
+            ],
+            [
+              35811,
+              16354
+            ],
+            [
+              33849,
+              16823
+            ]
+          ]
+        },
+        "rounds": 128,
+        "scatter_ops": 2048,
+        "upstream_layers": 160
+      },
+      {
+        "balanced_layers": 48,
+        "exact": true,
+        "growth_ops": 9216,
+        "n": 16384,
+        "ns_per_op": {
+          "combined": {
+            "Balanced": 10.4140625,
+            "BinaryHeap": 5.885052849264706,
+            "SimdQuickHeap": 12.984087775735293
+          },
+          "growth": {
+            "Balanced": 12.27615017361111,
+            "BinaryHeap": 3.60546875,
+            "SimdQuickHeap": 14.869249131944445
+          },
+          "scatter": {
+            "Balanced": 8.3192138671875,
+            "BinaryHeap": 8.4495849609375,
+            "SimdQuickHeap": 10.6239013671875
+          }
+        },
+        "pops_checked": 16896,
+        "raw_ns": {
+          "Balanced": [
+            [
+              113137,
+              68151
+            ],
+            [
+              114325,
+              69143
+            ],
+            [
+              113118,
+              68021
+            ]
+          ],
+          "BinaryHeap": [
+            [
+              34941,
+              72499
+            ],
+            [
+              33228,
+              69219
+            ],
+            [
+              32699,
+              67148
+            ]
+          ],
+          "SimdQuickHeap": [
+            [
+              141685,
+              85411
+            ],
+            [
+              137035,
+              88992
+            ],
+            [
+              133588,
+              87031
+            ]
+          ]
+        },
+        "rounds": 512,
+        "scatter_ops": 8192,
+        "upstream_layers": 637
+      },
+      {
+        "balanced_layers": 48,
+        "exact": true,
+        "growth_ops": 36864,
+        "n": 65536,
+        "ns_per_op": {
+          "combined": {
+            "Balanced": 9.707749310661764,
+            "BinaryHeap": 6.3117819393382355,
+            "SimdQuickHeap": 15.684728285845589
+          },
+          "growth": {
+            "Balanced": 11.673014322916666,
+            "BinaryHeap": 4.157090928819445,
+            "SimdQuickHeap": 17.45041232638889
+          },
+          "scatter": {
+            "Balanced": 7.527740478515625,
+            "BinaryHeap": 8.7332763671875,
+            "SimdQuickHeap": 13.698333740234375
+          }
+        },
+        "pops_checked": 67584,
+        "raw_ns": {
+          "Balanced": [
+            [
+              430314,
+              245555
+            ],
+            [
+              429301,
+              246669
+            ],
+            [
+              447510,
+              246960
+            ]
+          ],
+          "BinaryHeap": [
+            [
+              153247,
+              288991
+            ],
+            [
+              153330,
+              286172
+            ],
+            [
+              148934,
+              286083
+            ]
+          ],
+          "SimdQuickHeap": [
+            [
+              695250,
+              506308
+            ],
+            [
+              643292,
+              448867
+            ],
+            [
+              604328,
+              431170
+            ]
+          ]
+        },
+        "rounds": 2048,
+        "scatter_ops": 32768,
+        "upstream_layers": 2554
+      },
+      {
+        "balanced_layers": 48,
+        "exact": true,
+        "growth_ops": 147456,
+        "n": 262144,
+        "ns_per_op": {
+          "combined": {
+            "Balanced": 9.915591969209558,
+            "BinaryHeap": 6.863424862132353,
+            "SimdQuickHeap": 20.96640912224265
+          },
+          "growth": {
+            "Balanced": 11.84579806857639,
+            "BinaryHeap": 5.081515842013889,
+            "SimdQuickHeap": 19.974168565538193
+          },
+          "scatter": {
+            "Balanced": 7.744110107421875,
+            "BinaryHeap": 8.776153564453125,
+            "SimdQuickHeap": 22.201759338378906
+          }
+        },
+        "pops_checked": 270336,
+        "raw_ns": {
+          "Balanced": [
+            [
+              1697139,
+              1012810
+            ],
+            [
+              1746734,
+              1015036
+            ],
+            [
+              2190633,
+              1022414
+            ]
+          ],
+          "BinaryHeap": [
+            [
+              749300,
+              1162356
+            ],
+            [
+              772724,
+              1142193
+            ],
+            [
+              723161,
+              1150308
+            ]
+          ],
+          "SimdQuickHeap": [
+            [
+              2844292,
+              2995440
+            ],
+            [
+              3148621,
+              2910029
+            ],
+            [
+              2945311,
+              2797906
+            ]
+          ]
+        },
+        "rounds": 8192,
+        "scatter_ops": 131072,
+        "upstream_layers": 10194
+      }
+    ],
+    "e3b_e3c": [
+      {
+        "exact": true,
+        "key": "i64",
+        "n": 1024,
+        "ns_per_pair": {
+          "Bitmap": 8.50439453125,
+          "SimdQuickHeap": 22.66015625
+        },
+        "oracle": "BinaryHeap",
+        "pops_checked": 12288,
+        "raw_ns": {
+          "Bitmap": [
+            313434,
+            85976,
+            87085
+          ],
+          "SimdQuickHeap": [
+            232040,
+            235192,
+            210888
+          ]
+        },
+        "timed_pairs": 10240,
+        "workload": "MonotoneConstantSize"
+      },
+      {
+        "exact": true,
+        "key": "i64",
+        "n": 32768,
+        "ns_per_pair": {
+          "Balanced": 20.285406494140624,
+          "Bitmap": 7.623287963867187,
+          "SimdQuickHeap": 23.627871704101562
+        },
+        "oracle": "BinaryHeap",
+        "pops_checked": 393216,
+        "raw_ns": {
+          "Balanced": [
+            6927002,
+            6647122,
+            6617247
+          ],
+          "Bitmap": [
+            2512110,
+            2467847,
+            2497999
+          ],
+          "SimdQuickHeap": [
+            7742381,
+            7952766,
+            7740372
+          ]
+        },
+        "timed_pairs": 327680,
+        "workload": "MonotoneConstantSize"
+      },
+      {
+        "exact": true,
+        "key": "u32",
+        "n": 32768,
+        "ns_per_pair": {
+          "Balanced": 17.342544555664062,
+          "SimdQuickHeap": 21.002725219726564
+        },
+        "oracle": "BinaryHeap",
+        "pops_checked": 393216,
+        "raw_ns": {
+          "Balanced": [
+            5682805,
+            5676663,
+            5723290
+          ],
+          "SimdQuickHeap": [
+            6822539,
+            6882173,
+            7005187
+          ]
+        },
+        "timed_pairs": 327680,
+        "workload": "MonotoneConstantSize"
+      },
+      {
+        "exact": true,
+        "key": "i64",
+        "n": 32768,
+        "ns_per_pair": {
+          "Balanced": 18.77679443359375,
+          "SimdQuickHeap": 22.481353759765625
+        },
+        "oracle": "BinaryHeap",
+        "pops_checked": 32768,
+        "raw_ns": {
+          "Balanced": [
+            662807,
+            599210,
+            615278
+          ],
+          "SimdQuickHeap": [
+            736669,
+            837440,
+            715608
+          ]
+        },
+        "timed_pairs": 32768,
+        "workload": "HeapSort"
+      },
+      {
+        "exact": true,
+        "key": "u32",
+        "n": 32768,
+        "ns_per_pair": {
+          "Balanced": 16.393707275390625,
+          "SimdQuickHeap": 19.64813232421875
+        },
+        "oracle": "BinaryHeap",
+        "pops_checked": 32768,
+        "raw_ns": {
+          "Balanced": [
+            541952,
+            529419,
+            537189
+          ],
+          "SimdQuickHeap": [
+            648365,
+            643830,
+            639084
+          ]
+        },
+        "timed_pairs": 32768,
+        "workload": "HeapSort"
+      },
+      {
+        "exact": true,
+        "key": "i64",
+        "n": 32768,
+        "ns_per_pair": {
+          "Balanced": 10.301193237304688,
+          "SimdQuickHeap": 13.489352416992187
+        },
+        "oracle": "BinaryHeap",
+        "pops_checked": 393216,
+        "raw_ns": {
+          "Balanced": [
+            3375495,
+            3420779,
+            3354139
+          ],
+          "SimdQuickHeap": [
+            4422579,
+            4312257,
+            4420191
+          ]
+        },
+        "timed_pairs": 327680,
+        "workload": "RandomConstantSize"
+      },
+      {
+        "exact": true,
+        "key": "u32",
+        "n": 32768,
+        "ns_per_pair": {
+          "Balanced": 9.177310180664062,
+          "SimdQuickHeap": 12.895343017578124
+        },
+        "oracle": "BinaryHeap",
+        "pops_checked": 393216,
+        "raw_ns": {
+          "Balanced": [
+            3007221,
+            2972743,
+            3007403
+          ],
+          "SimdQuickHeap": [
+            4043243,
+            4235647,
+            4225546
+          ]
+        },
+        "timed_pairs": 327680,
+        "workload": "RandomConstantSize"
+      },
+      {
+        "exact": true,
+        "key": "i64",
+        "n": 1048576,
+        "ns_per_pair": {
+          "Balanced": 34.36037435531616,
+          "Bitmap": 16.917133617401124,
+          "SimdQuickHeap": 40.14299726486206
+        },
+        "oracle": "BinaryHeap",
+        "pops_checked": 12582912,
+        "raw_ns": {
+          "Balanced": [
+            298160587,
+            363617100,
+            360294639
+          ],
+          "Bitmap": [
+            172934238,
+            177900183,
+            177389003
+          ],
+          "SimdQuickHeap": [
+            314414603,
+            425844499,
+            420929835
+          ]
+        },
+        "timed_pairs": 10485760,
+        "workload": "MonotoneConstantSize"
+      },
+      {
+        "exact": true,
+        "key": "u32",
+        "n": 1048576,
+        "ns_per_pair": {
+          "Balanced": 20.762354373931885,
+          "SimdQuickHeap": 24.12275457382202
+        },
+        "oracle": "BinaryHeap",
+        "pops_checked": 12582912,
+        "raw_ns": {
+          "Balanced": [
+            219817426,
+            215167039,
+            217709065
+          ],
+          "SimdQuickHeap": [
+            252945415,
+            252731518,
+            254855191
+          ]
+        },
+        "timed_pairs": 10485760,
+        "workload": "MonotoneConstantSize"
+      },
+      {
+        "exact": true,
+        "key": "i64",
+        "n": 1048576,
+        "ns_per_pair": {
+          "Balanced": 26.522186279296875,
+          "SimdQuickHeap": 34.099637031555176
+        },
+        "oracle": "BinaryHeap",
+        "pops_checked": 1048576,
+        "raw_ns": {
+          "Balanced": [
+            28188993,
+            24387927,
+            27810528
+          ],
+          "SimdQuickHeap": [
+            35921366,
+            32479076,
+            35756061
+          ]
+        },
+        "timed_pairs": 1048576,
+        "workload": "HeapSort"
+      },
+      {
+        "exact": true,
+        "key": "u32",
+        "n": 1048576,
+        "ns_per_pair": {
+          "Balanced": 18.54672622680664,
+          "SimdQuickHeap": 21.842671394348145
+        },
+        "oracle": "BinaryHeap",
+        "pops_checked": 1048576,
+        "raw_ns": {
+          "Balanced": [
+            19481270,
+            19158874,
+            19447652
+          ],
+          "SimdQuickHeap": [
+            23505970,
+            22903701,
+            22804033
+          ]
+        },
+        "timed_pairs": 1048576,
+        "workload": "HeapSort"
+      },
+      {
+        "exact": true,
+        "key": "i64",
+        "n": 1048576,
+        "ns_per_pair": {
+          "Balanced": 25.348979473114014,
+          "SimdQuickHeap": 31.905656147003175
+        },
+        "oracle": "BinaryHeap",
+        "pops_checked": 12582912,
+        "raw_ns": {
+          "Balanced": [
+            131089797,
+            265803315,
+            268189163
+          ],
+          "SimdQuickHeap": [
+            163794919,
+            334555053,
+            346017223
+          ]
+        },
+        "timed_pairs": 10485760,
+        "workload": "RandomConstantSize"
+      },
+      {
+        "exact": true,
+        "key": "u32",
+        "n": 1048576,
+        "ns_per_pair": {
+          "Balanced": 11.616606903076171,
+          "SimdQuickHeap": 14.170740127563477
+        },
+        "oracle": "BinaryHeap",
+        "pops_checked": 12582912,
+        "raw_ns": {
+          "Balanced": [
+            121808952,
+            167251165,
+            103749684
+          ],
+          "SimdQuickHeap": [
+            148590980,
+            138029950,
+            245687784
+          ]
+        },
+        "timed_pairs": 10485760,
+        "workload": "RandomConstantSize"
+      },
+      {
+        "exact": true,
+        "key": "i64",
+        "n": 4194304,
+        "ns_per_pair": {
+          "Balanced": 28.037678694725038,
+          "SimdQuickHeap": 33.27361261844635
+        },
+        "oracle": "BinaryHeap",
+        "pops_checked": 50331648,
+        "raw_ns": {
+          "Balanced": [
+            1169231610,
+            1175985479,
+            1185943429
+          ],
+          "SimdQuickHeap": [
+            1388763492,
+            1406168219,
+            1395596465
+          ]
+        },
+        "timed_pairs": 41943040,
+        "workload": "MonotoneConstantSize"
+      },
+      {
+        "exact": true,
+        "key": "i64",
+        "n": 4194304,
+        "ns_per_pair": {
+          "Balanced": 32.34313631057739,
+          "SimdQuickHeap": 37.58302974700928
+        },
+        "oracle": "BinaryHeap",
+        "pops_checked": 4194304,
+        "raw_ns": {
+          "Balanced": [
+            135656946,
+            131563833,
+            136721644
+          ],
+          "SimdQuickHeap": [
+            150620155,
+            158329938,
+            157634652
+          ]
+        },
+        "timed_pairs": 4194304,
+        "workload": "HeapSort"
+      },
+      {
+        "exact": true,
+        "key": "i64",
+        "n": 4194304,
+        "ns_per_pair": {
+          "Balanced": 12.860098361968994,
+          "SimdQuickHeap": 15.650638103485107
+        },
+        "oracle": "BinaryHeap",
+        "pops_checked": 50331648,
+        "raw_ns": {
+          "Balanced": [
+            539391620,
+            521853739,
+            545881944
+          ],
+          "SimdQuickHeap": [
+            656435340,
+            652119906,
+            662772793
+          ]
+        },
+        "timed_pairs": 41943040,
+        "workload": "RandomConstantSize"
+      },
+      {
+        "exact": true,
+        "key": "i64",
+        "n": 33554432,
+        "ns_per_pair": {
+          "Bitmap": 32.89402199983597,
+          "SimdQuickHeap": 36.45597749054432
+        },
+        "oracle": "SimdQuickHeap",
+        "pops_checked": 402653184,
+        "raw_ns": {
+          "Bitmap": [
+            11056134132,
+            11037402244,
+            10920608202
+          ],
+          "SimdQuickHeap": [
+            12232596177,
+            12407043866,
+            11994596877
+          ]
+        },
+        "timed_pairs": 335544320,
+        "workload": "MonotoneConstantSize"
+      }
+    ],
+    "seed": 1592598566
+  },
+  "summary": "median of 3 after correctness warm-up, raw wall nanoseconds in execution order per variant"
+}

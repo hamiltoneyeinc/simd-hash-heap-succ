@@ -1,0 +1,56 @@
+{
+  "title": "Engineering Notes on Three SIMD Data-Structure Kernels: Bit-Identical k-PtrHash Construction, Rebalanced QuickHeaps, and Dense 31-Bit Static Successor Search",
+  "upload_type": "publication",
+  "publication_type": "technicalnote",
+  "publication_date": "2026-12-18",
+  "description": "8-page technical note, backwards-compatible Rust patches, vector figures, and frozen JSON benchmark receipts documenting three AVX2 engineering studies measured on one Intel Core Ultra 7 265 workstation against pinned Rust baselines (static-hash-sets 9264c07, quickheap aeced38, static-search-tree e05b215). First, a 32-lane AVX2 byte-shuffle scorer for non-greedy k-PtrHash SortBump construction yields 3.76x to 5.14x build speedups across 10^6 to 10^8 distinct keys while producing bit-identical seeds, salts, recursive bump tables, and lookups. Second, BalancedSimdQuickHeap combines a deterministic ninther pivot, an exact-median fallback on 1:15 skew, and a 48-layer adjacent-bucket merge cap to cap depth on decreasing-duplicate traces (48 versus 10,194 layers at n = 262,144, where BinaryHeap remains fastest at 6.86 versus 9.92 ns/op) and improve pinned single-core time by 1.12x to 1.27x over default SimdQuickHeap and 1.03x to 1.22x over LayerSizeDependentPivot across six configurations (three workloads at 2^15 and 2^20) under #[inline(never)]. Third, for dense 31-bit value-only successor queries (space crossover N approx 71.6M; measured at 2.5e8 and 10^9 keys), a 480-bit cache-line bitmap with distance-32 prefetching improves median wall time per query (inverse throughput) by 3.63x single-threaded and 2.75x on six threads over an extracted 16-way static search tree at N = 10^9 in 14.88x less memory (286.3 MB versus 4.26 GB).",
+  "creators": [
+    {
+      "name": "Hamilton, Christopher",
+      "orcid": "0009-0007-5367-8615",
+      "affiliation": "Independent Researcher"
+    }
+  ],
+  "keywords": [
+    "AVX2",
+    "SIMD",
+    "k-perfect hashing",
+    "priority queues",
+    "QuickHeap",
+    "static search trees",
+    "Rust",
+    "algorithm engineering",
+    "succinct data structures"
+  ],
+  "license": "cc-by-4.0",
+  "access_right": "open",
+  "language": "eng",
+  "version": "1.0.0",
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/hamiltoneyeinc/simd-hash-heap-succ",
+      "relation": "isSupplementedBy",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://hamiltoneyeinc.github.io/posts/simd-hash-heap-succ-20261218/",
+      "relation": "isDescribedBy",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://github.com/RagnarGrootKoerkamp/static-hash-sets",
+      "relation": "references",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://github.com/RagnarGrootKoerkamp/quickheap",
+      "relation": "references",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://github.com/RagnarGrootKoerkamp/static-search-tree",
+      "relation": "references",
+      "scheme": "url"
+    }
+  ]
+}

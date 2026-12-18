@@ -1,0 +1,684 @@
+{
+  "all_correctness_passed": true,
+  "environment": {
+    "cpu": "Intel(R) Core(TM) Ultra 7 265",
+    "cpu_affinity": "0..threads (exclusive end)",
+    "cpu_flags": "fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdt_a rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni lam wbnoinvd dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq tme rdpid bus_lock_detect movdiri movdir64b fsrm md_clear serialize pconfig arch_lbr ibt flush_l1d arch_capabilities ibpb_exit_to_user",
+    "repeats": 3,
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "seed": "0x51ea202600000000",
+    "upstream": {
+      "quadrank": "a5e089f1ad9deaf8ef232ef1929db16dfa5481b7",
+      "static_search_tree": "e05b21596a64c885e9d08bdad3f8103b64c0ba69"
+    }
+  },
+  "quadrank": {
+    "avx2": {
+      "QuadRank": {
+        "overhead_pct": 14.3973504,
+        "struct_bytes": 48,
+        "total_bytes": 285993376,
+        "vector_bytes": [
+          285714304,
+          279024
+        ]
+      },
+      "QuadRank3C": {
+        "overhead_pct": 10.4310592,
+        "struct_bytes": 48,
+        "total_bytes": 276077648,
+        "vector_bytes": [
+          275862080,
+          215520
+        ]
+      },
+      "correctness": {
+        "additional_endpoints": 2,
+        "base_totals": [
+          249982613,
+          250020221,
+          249994146,
+          250003020
+        ],
+        "frozen_positions": 120000000,
+        "mismatches": 0,
+        "rank1_per_index": 480000008,
+        "rank4_per_index": 120000002
+      },
+      "n": 1000000000,
+      "packed_bytes": 250000000,
+      "queries_per_thread": 10000000,
+      "strict_pareto": false,
+      "timings": [
+        {
+          "QuadRank": {
+            "elapsed_ns": [
+              310455954,
+              309623469,
+              384444435
+            ],
+            "ns_per_query": 31.0455954
+          },
+          "QuadRank3C": {
+            "elapsed_ns": [
+              358293750,
+              347068244,
+              353998772
+            ],
+            "ns_per_query": 35.3998772
+          },
+          "operation": "rank1",
+          "prefetch_distance": 0,
+          "queries": 10000000,
+          "threads": 1
+        },
+        {
+          "QuadRank": {
+            "elapsed_ns": [
+              277420329,
+              274434866,
+              273322493
+            ],
+            "ns_per_query": 27.4434866
+          },
+          "QuadRank3C": {
+            "elapsed_ns": [
+              435036259,
+              432670460,
+              452794097
+            ],
+            "ns_per_query": 43.5036259
+          },
+          "operation": "rank4",
+          "prefetch_distance": 0,
+          "queries": 10000000,
+          "threads": 1
+        },
+        {
+          "QuadRank": {
+            "elapsed_ns": [
+              81946821,
+              82732285,
+              82763610
+            ],
+            "ns_per_query": 8.2732285
+          },
+          "QuadRank3C": {
+            "elapsed_ns": [
+              90371651,
+              88438730,
+              89621276
+            ],
+            "ns_per_query": 8.9621276
+          },
+          "operation": "rank1",
+          "prefetch_distance": 32,
+          "queries": 10000000,
+          "threads": 1
+        },
+        {
+          "QuadRank": {
+            "elapsed_ns": [
+              78082008,
+              77591376,
+              76812566
+            ],
+            "ns_per_query": 7.7591376
+          },
+          "QuadRank3C": {
+            "elapsed_ns": [
+              92760203,
+              95723084,
+              94477226
+            ],
+            "ns_per_query": 9.4477226
+          },
+          "operation": "rank4",
+          "prefetch_distance": 32,
+          "queries": 10000000,
+          "threads": 1
+        },
+        {
+          "QuadRank": {
+            "elapsed_ns": [
+              154183525,
+              152314025,
+              160951198
+            ],
+            "ns_per_query": 2.5697254166666665
+          },
+          "QuadRank3C": {
+            "elapsed_ns": [
+              150568034,
+              147545375,
+              161972129
+            ],
+            "ns_per_query": 2.5094672333333334
+          },
+          "operation": "rank1",
+          "prefetch_distance": 32,
+          "queries": 60000000,
+          "threads": 6
+        },
+        {
+          "QuadRank": {
+            "elapsed_ns": [
+              150519711,
+              156097114,
+              151062740
+            ],
+            "ns_per_query": 2.5177123333333333
+          },
+          "QuadRank3C": {
+            "elapsed_ns": [
+              158372884,
+              152860224,
+              157024223
+            ],
+            "ns_per_query": 2.6170703833333335
+          },
+          "operation": "rank4",
+          "prefetch_distance": 32,
+          "queries": 60000000,
+          "threads": 6
+        },
+        {
+          "QuadRank": {
+            "elapsed_ns": [
+              479096132,
+              445135542,
+              472724646
+            ],
+            "ns_per_query": 3.93937205
+          },
+          "QuadRank3C": {
+            "elapsed_ns": [
+              404767016,
+              369331408,
+              502430662
+            ],
+            "ns_per_query": 3.3730584666666665
+          },
+          "operation": "rank1",
+          "prefetch_distance": 32,
+          "queries": 120000000,
+          "threads": 12
+        },
+        {
+          "QuadRank": {
+            "elapsed_ns": [
+              919596849,
+              949671716,
+              913382679
+            ],
+            "ns_per_query": 7.663307075
+          },
+          "QuadRank3C": {
+            "elapsed_ns": [
+              756635897,
+              771331621,
+              735521847
+            ],
+            "ns_per_query": 6.305299141666667
+          },
+          "operation": "rank4",
+          "prefetch_distance": 32,
+          "queries": 120000000,
+          "threads": 12
+        }
+      ]
+    },
+    "native": {
+      "QuadRank": {
+        "overhead_pct": 14.3973504,
+        "struct_bytes": 48,
+        "total_bytes": 285993376,
+        "vector_bytes": [
+          285714304,
+          279024
+        ]
+      },
+      "QuadRank3C": {
+        "overhead_pct": 10.4310592,
+        "struct_bytes": 48,
+        "total_bytes": 276077648,
+        "vector_bytes": [
+          275862080,
+          215520
+        ]
+      },
+      "correctness": {
+        "additional_endpoints": 2,
+        "base_totals": [
+          249982613,
+          250020221,
+          249994146,
+          250003020
+        ],
+        "frozen_positions": 120000000,
+        "mismatches": 0,
+        "rank1_per_index": 480000008,
+        "rank4_per_index": 120000002
+      },
+      "n": 1000000000,
+      "packed_bytes": 250000000,
+      "queries_per_thread": 10000000,
+      "strict_pareto": false,
+      "timings": [
+        {
+          "QuadRank": {
+            "elapsed_ns": [
+              327349092,
+              316705596,
+              313436246
+            ],
+            "ns_per_query": 31.6705596
+          },
+          "QuadRank3C": {
+            "elapsed_ns": [
+              365481121,
+              381827700,
+              369878953
+            ],
+            "ns_per_query": 36.9878953
+          },
+          "operation": "rank1",
+          "prefetch_distance": 0,
+          "queries": 10000000,
+          "threads": 1
+        },
+        {
+          "QuadRank": {
+            "elapsed_ns": [
+              279940521,
+              307529414,
+              260807442
+            ],
+            "ns_per_query": 27.9940521
+          },
+          "QuadRank3C": {
+            "elapsed_ns": [
+              394054955,
+              417992221,
+              400843468
+            ],
+            "ns_per_query": 40.0843468
+          },
+          "operation": "rank4",
+          "prefetch_distance": 0,
+          "queries": 10000000,
+          "threads": 1
+        },
+        {
+          "QuadRank": {
+            "elapsed_ns": [
+              83695326,
+              96794244,
+              83443011
+            ],
+            "ns_per_query": 8.3695326
+          },
+          "QuadRank3C": {
+            "elapsed_ns": [
+              91188083,
+              91093814,
+              90746071
+            ],
+            "ns_per_query": 9.1093814
+          },
+          "operation": "rank1",
+          "prefetch_distance": 32,
+          "queries": 10000000,
+          "threads": 1
+        },
+        {
+          "QuadRank": {
+            "elapsed_ns": [
+              76938255,
+              80148557,
+              80729914
+            ],
+            "ns_per_query": 8.0148557
+          },
+          "QuadRank3C": {
+            "elapsed_ns": [
+              92658577,
+              91647451,
+              92533334
+            ],
+            "ns_per_query": 9.2533334
+          },
+          "operation": "rank4",
+          "prefetch_distance": 32,
+          "queries": 10000000,
+          "threads": 1
+        },
+        {
+          "QuadRank": {
+            "elapsed_ns": [
+              206338827,
+              209580520,
+              209349044
+            ],
+            "ns_per_query": 3.489150733333333
+          },
+          "QuadRank3C": {
+            "elapsed_ns": [
+              215182547,
+              212924485,
+              220729316
+            ],
+            "ns_per_query": 3.586375783333333
+          },
+          "operation": "rank1",
+          "prefetch_distance": 32,
+          "queries": 60000000,
+          "threads": 6
+        },
+        {
+          "QuadRank": {
+            "elapsed_ns": [
+              200069787,
+              191565230,
+              191288594
+            ],
+            "ns_per_query": 3.192753833333333
+          },
+          "QuadRank3C": {
+            "elapsed_ns": [
+              212815714,
+              213655386,
+              226163115
+            ],
+            "ns_per_query": 3.5609231
+          },
+          "operation": "rank4",
+          "prefetch_distance": 32,
+          "queries": 60000000,
+          "threads": 6
+        },
+        {
+          "QuadRank": {
+            "elapsed_ns": [
+              492050332,
+              477706037,
+              504867615
+            ],
+            "ns_per_query": 4.100419433333333
+          },
+          "QuadRank3C": {
+            "elapsed_ns": [
+              534916673,
+              543913023,
+              542435359
+            ],
+            "ns_per_query": 4.520294658333333
+          },
+          "operation": "rank1",
+          "prefetch_distance": 32,
+          "queries": 120000000,
+          "threads": 12
+        },
+        {
+          "QuadRank": {
+            "elapsed_ns": [
+              999901858,
+              883054080,
+              933250955
+            ],
+            "ns_per_query": 7.777091291666666
+          },
+          "QuadRank3C": {
+            "elapsed_ns": [
+              842150324,
+              764609437,
+              768223766
+            ],
+            "ns_per_query": 6.401864716666666
+          },
+          "operation": "rank4",
+          "prefetch_distance": 32,
+          "queries": 120000000,
+          "threads": 12
+        }
+      ]
+    }
+  },
+  "rustflags": {
+    "avx2": "-C target-feature=+avx2,+bmi2,+popcnt",
+    "native": "-C target-cpu=native"
+  },
+  "static_search_tree": {
+    "cases": [
+      {
+        "BitmapSucc480": {
+          "overhead_pct": -71.3668776,
+          "struct_bytes": 24,
+          "total_bytes": 286331224,
+          "vector_bytes": [
+            286331200
+          ]
+        },
+        "InterpSTree": {
+          "overhead_pct": 6.7108976,
+          "struct_bytes": 48,
+          "total_bytes": 1067108976,
+          "vector_bytes": [
+            1000000064,
+            67108864
+          ]
+        },
+        "STree16": {
+          "overhead_pct": 7.3741944,
+          "struct_bytes": 56,
+          "total_bytes": 1073741944,
+          "vector_bytes": [
+            1073741824,
+            64
+          ]
+        },
+        "correctness": {
+          "answers_checked": 240000000,
+          "mismatches": 0,
+          "partition_point_queries": 10000000
+        },
+        "key_extremes": [
+          16,
+          2147483646
+        ],
+        "layers": 7,
+        "n": 250000000,
+        "sorted_bytes": 1000000000,
+        "timings": [
+          {
+            "BitmapSucc480": {
+              "elapsed_ns": [
+                275739457,
+                274905416,
+                269873177
+              ],
+              "ns_per_query": 27.4905416
+            },
+            "BitmapSucc480_prefetch32": {
+              "elapsed_ns": [
+                94303016,
+                88802344,
+                84881033
+              ],
+              "ns_per_query": 8.8802344
+            },
+            "InterpSTree": {
+              "elapsed_ns": [
+                340357930,
+                380268739,
+                376827969
+              ],
+              "ns_per_query": 37.6827969
+            },
+            "STree16": {
+              "elapsed_ns": [
+                207873085,
+                181202276,
+                183524361
+              ],
+              "ns_per_query": 18.3524361
+            },
+            "queries": 10000000,
+            "threads": 1
+          },
+          {
+            "BitmapSucc480": {
+              "elapsed_ns": [
+                73766108,
+                60568175,
+                57181816
+              ],
+              "ns_per_query": 6.0568175
+            },
+            "BitmapSucc480_prefetch32": {
+              "elapsed_ns": [
+                26238866,
+                26387742,
+                25618902
+              ],
+              "ns_per_query": 2.6238866
+            },
+            "InterpSTree": {
+              "elapsed_ns": [
+                82691131,
+                80450729,
+                133503545
+              ],
+              "ns_per_query": 8.2691131
+            },
+            "STree16": {
+              "elapsed_ns": [
+                56740767,
+                50266725,
+                47542178
+              ],
+              "ns_per_query": 5.0266725
+            },
+            "queries": 10000000,
+            "threads": 6
+          }
+        ]
+      },
+      {
+        "BitmapSucc480": {
+          "overhead_pct": -92.8417194,
+          "struct_bytes": 24,
+          "total_bytes": 286331224,
+          "vector_bytes": [
+            286331200
+          ]
+        },
+        "InterpSTree": {
+          "overhead_pct": 1.6777244,
+          "struct_bytes": 48,
+          "total_bytes": 4067108976,
+          "vector_bytes": [
+            4000000064,
+            67108864
+          ]
+        },
+        "STree16": {
+          "overhead_pct": 6.5353246,
+          "struct_bytes": 56,
+          "total_bytes": 4261412984,
+          "vector_bytes": [
+            4261412864,
+            64
+          ]
+        },
+        "correctness": {
+          "answers_checked": 240000000,
+          "mismatches": 0,
+          "partition_point_queries": 10000000
+        },
+        "key_extremes": [
+          0,
+          2147483646
+        ],
+        "layers": 8,
+        "n": 1000000000,
+        "sorted_bytes": 4000000000,
+        "timings": [
+          {
+            "BitmapSucc480": {
+              "elapsed_ns": [
+                287626791,
+                282004996,
+                281899579
+              ],
+              "ns_per_query": 28.2004996
+            },
+            "BitmapSucc480_prefetch32": {
+              "elapsed_ns": [
+                91302510,
+                89016275,
+                88538442
+              ],
+              "ns_per_query": 8.9016275
+            },
+            "InterpSTree": {
+              "elapsed_ns": [
+                651184670,
+                646398423,
+                648244078
+              ],
+              "ns_per_query": 64.8244078
+            },
+            "STree16": {
+              "elapsed_ns": [
+                334628540,
+                322890105,
+                322759809
+              ],
+              "ns_per_query": 32.2890105
+            },
+            "queries": 10000000,
+            "threads": 1
+          },
+          {
+            "BitmapSucc480": {
+              "elapsed_ns": [
+                95638318,
+                97958730,
+                95052634
+              ],
+              "ns_per_query": 9.5638318
+            },
+            "BitmapSucc480_prefetch32": {
+              "elapsed_ns": [
+                33720391,
+                38871857,
+                34078114
+              ],
+              "ns_per_query": 3.4078114
+            },
+            "InterpSTree": {
+              "elapsed_ns": [
+                242021986,
+                244523395,
+                229682220
+              ],
+              "ns_per_query": 24.2021986
+            },
+            "STree16": {
+              "elapsed_ns": [
+                88700035,
+                93607840,
+                96805455
+              ],
+              "ns_per_query": 9.360784
+            },
+            "queries": 10000000,
+            "threads": 6
+          }
+        ]
+      }
+    ],
+    "isa": "avx2"
+  }
+}

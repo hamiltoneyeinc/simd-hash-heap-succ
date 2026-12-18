@@ -1,0 +1,265 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage[hyphens]{url}
+\usepackage[hidelinks,
+  pdftitle={Engineering Notes on Three SIMD Data-Structure Kernels},
+  pdfauthor={Christopher Hamilton (ORCID: 0009-0007-5367-8615)},
+  pdfkeywords={AVX2, SIMD, k-perfect hashing, priority queues, QuickHeap, static search trees, Rust, algorithm engineering}
+]{hyperref}
+
+\title{Engineering Notes on Three SIMD Data-Structure Kernels:\\
+Bit-Identical $k$-PtrHash Construction, Rebalanced QuickHeaps,\\
+and Dense 31-Bit Static Successor Search}
+
+\author{Christopher Hamilton\\
+\small Independent Researcher $\cdot$ ORCID: \href{https://orcid.org/0009-0007-5367-8615}{0009-0007-5367-8615}}
+
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We document three AVX2 engineering studies and reproducible Rust benchmarks measured on one Intel Core Ultra 7 265 workstation covering static $k$-perfect hashing, comparison-based priority queues, and dense integer successor search.
+First, a 32-lane AVX2 byte-shuffle scorer for non-greedy $k$-PtrHash construction achieves $3.76\times$ to $5.14\times$ build speedups across $10^6$ to $10^8$ distinct keys with bit-identical seeds, salts, recursive bump tables, and lookups.
+Second, \texttt{BalancedSimdQuickHeap} combines a deterministic ninther pivot, an exact-median fallback on $1:15$ skew, and a 48-layer merge cap to cap depth on decreasing-duplicate traces ($48$ versus $10{,}194$ layers at $n = 262{,}144$, where \texttt{BinaryHeap} remains fastest at $6.86$ versus $9.92\text{ ns/op}$) while reducing pinned single-core time by $1.12\times$ to $1.27\times$ over default \texttt{SimdQuickHeap} and $1.03\times$ to $1.22\times$ over \texttt{LayerSizeDependentPivot} across six configurations (three workloads at $2^{15}$ and $2^{20}$) under \texttt{\#[inline(never)]}.
+Third, for dense 31-bit value-only successor queries (space crossover $N \approx 71.6\text{M}$; tested at $2.5 \times 10^8$ and $10^9$ keys), a 480-bit cache-line bitmap with distance-32 prefetching improves median wall time per query (inverse throughput) by $3.63\times$ single-threaded and $2.75\times$ on six threads over an extracted 16-way static search tree at $N = 10^9$ in $14.88\times$ less memory ($286.3\text{ MB}$ versus $4.26\text{ GB}$).
+All patches and frozen JSON benchmark receipts are archived for independent reproduction.
+\end{abstract}
+
+\section{Introduction}
+
+Main-memory data structures rely on vector instructions, cache-line alignment, and memory-level parallelism to approach hardware bandwidth limits.
+Recent Rust implementations of non-minimal $k$-perfect hashing~\cite{grootkoerkamp2026kphf}, SIMD-accelerated QuickHeaps~\cite{breitling2026simdquickheap}, and 16-way static search trees~\cite{grootkoerkamp2025sst} establish strong performance baselines across hashing, priority queues, and ordered search.
+This technical note reports three targeted algorithmic and microarchitectural studies built against those pinned upstream baselines, along with two minimal, backwards-compatible patches prepared for upstream review.
+
+All timings were collected on a single AVX2 workstation (Intel Core Ultra 7 265, \texttt{rustc 1.100.1}) using pinned cores, rotated execution order, and full correctness checks against independent oracles prior to timing, without exclusive CPU reservation or frequency locking.
+We separate general algorithmic changes (bit-identical $k$-PtrHash construction and general comparison-based \texttt{BalancedSimdQuickHeap}) from domain-specialized trade-offs (\texttt{BitmapSucc480}, which requires dense 31-bit keys and returns values without ranks or multiplicities).
+Negative experimental outcomes from our investigation---a cubic bucket-mapping test for $k$-PtrHash, a 24-bit prefix-directory search tree, and a compact three-counter rank layout (\texttt{QuadRank3C})---are also reported explicitly.
+
+\section{Benchmark Protocol}
+
+All experiments compile in release mode with \texttt{rustc 1.100.1} on Linux (\texttt{x86\_64}), Intel Core Ultra 7 265 (eight performance cores on logical CPUs $0$--$7$ up to $4.8\text{ GHz}$, twelve efficiency cores on CPUs $8$--$19$, AVX2, BMI2, POPCNT, no AVX-512, transparent huge pages set to \texttt{madvise}).
+No exclusive CPU reservation or frequency lock was used; small speedups near $1\times$ should therefore be treated as inconclusive.
+Upstream baselines are pinned at exact commits summarized in Table~\ref{tab:baselines}.
+
+\begin{table}[t]
+  \centering
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \caption{Pinned upstream Rust baselines, study scope, and packaged deliverables (Intel Core Ultra 7 265, AVX2, \texttt{rustc 1.100.1}).}
+  \label{tab:baselines}
+  \begin{tabular}{@{}lllll@{}}
+    \toprule
+    Study & Upstream repo & Commit & Scope & Deliverable \\
+    \midrule
+    $k$-PtrHash build & \texttt{static-hash-sets} & \texttt{9264c07} & General (bit-identical) & \texttt{kphf-avx2-scoring.patch} \\
+    QuickHeap queue & \texttt{quickheap} & \texttt{aeced38} & General comparison & \texttt{quickheap-balanced.patch} \\
+    Static successor & \texttt{static-search-tree} & \texttt{e05b215} & Dense 31-bit value-only & Benchmark note only \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Three methodological safeguards govern all measurements:
+\begin{enumerate}
+  \item \textbf{Full correctness verification before timing.} Every hash construction checks bit-for-bit equality of every recursive level, salt, seed byte, bump set, and key lookup against the scalar reference. Every priority-queue trace compares all popped elements, including drain, against \texttt{BinaryHeap}. Every static successor run compares all $240{,}000{,}000$ returned values per size against \texttt{slice::partition\_point}.
+  \item \textbf{Interleaved repetitions on pinned cores.} The $k$-PtrHash and QuickHeap benchmarks pin single-threaded runs to performance core CPU~3 (\texttt{taskset -c 3}); the static successor and rank benchmarks pin workers sequentially starting at logical CPU~0 (CPU~0 for one thread, CPUs $0$--$5$ for six threads). Execution order rotates across repetitions. Table~\ref{tab:qh} reports seven-run medians alongside full min--max ranges; raw nanosecond arrays for all tables are archived in the JSON receipts.
+  \item \textbf{Matched call boundaries.} Because upstream \texttt{SimdQuickHeap::push} carries \texttt{\#[inline(never)]}, our primary queue comparison (Table~\ref{tab:qh}) wraps every queue's \texttt{push} and \texttt{pop} in \texttt{\#[inline(never)]} functions so inlining asymmetry cannot distort timings.
+\end{enumerate}
+
+\section{$k$-PtrHash Construction}
+
+Non-minimal $k$-perfect hashing maps $n$ keys to $\lceil n / (\alpha k) \rceil$ bins of capacity $k$ at load factor $\alpha < 1$~\cite{grootkoerkamp2026kphf}.
+In \texttt{kphf}'s default \texttt{SortBump} mode, buckets are processed from largest to smallest, and each bucket evaluates up to 255 candidate shift seeds (partitioned into two 128-shift bases, reserving seed~0 for bumping).
+For each feasible shift $d \in \{0,\dots,127\}$ passing a 128-bit non-full bitmap filter, the scalar builder sums a convex occupancy penalty across all grouped bin multiplicities $(b_i, c)$: placing $c$ keys into a bin currently holding $s$ keys incurs cost $\sum_{t=s}^{s+c-1} 2^t = (2^c - 1) 2^s$, provided $s + c \le k$.
+Because buckets are scored one shift at a time in scalar code, seed evaluation dominates construction time.
+
+\subsection{AVX2 Scoring Kernel}
+
+Because shifting by $d \in \{0,\dots,127\}$ accesses contiguous occupancy bytes \texttt{bin\_sizes[b\_i + d]}, we score 32 consecutive shifts simultaneously using AVX2 byte shuffles (\texttt{\_mm256\_shuffle\_epi8}).
+For each multiplicity $c \in \{1,\dots,k\}$ ($k \in \{8, 16\}$), a compile-time lookup table stores the low and high bytes of $(2^c - 1) 2^s$ indexed by the 4-bit occupancy $s \in \{0,\dots,15\}$.
+Within each 32-shift block, an unaligned 32-byte load fetches $s$ for all 32 shifts, a signed byte comparison against $k - c$ accumulates overflow flags into a single mask vector, and two shuffles compute the exact 16-bit costs.
+Accumulators widen to 32-bit lanes and flush into 64-bit totals every $65{,}536$ groups, staying strictly within 32-bit unsigned range ($65{,}536 \times 65{,}535 < 2^{32}$).
+The kernel preserves first-bucket restrictions, reserves seed~0 when bumping, guards against oversized final groups via checked subtraction, and scans surviving shift bits in ascending order so ties always pick the lowest seed.
+Runtime \texttt{is\_x86\_feature\_detected!("avx2")} dispatch selects the kernel once before the bucket loop, leaving greedy modes, other bin sizes, non-AVX2 CPUs, the table format, and the lookup path unchanged.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_kptrhash_build.pdf}
+  \caption{Bit-identical AVX2 versus upstream scalar \texttt{k-PtrHash} construction time (\texttt{SortBump} mode, $1.5\times$ space lower bound) across $10^6$, $10^7$, and $10^8$ distinct \texttt{u32} keys on one pinned performance core (median of three interleaved runs).}
+  \label{fig:kphf}
+\end{figure}
+
+\subsection{Scale and Space Tests}
+
+Table~\ref{tab:kphf} and Figure~\ref{fig:kphf} report end-to-end construction times (including bucket counting, sorting, scoring, placement, retries, and recursive bump tables) through the $n = 10^8$ scale of Table~3 in~\cite{grootkoerkamp2026kphf}.
+Across all six configurations, construction speeds up by $3.76\times$ to $5.14\times$ with zero divergence in seeds, salts, bump counts, or lookups.
+At $n = 10^8$ keys, construction drops from $31.37\text{ s}$ to $8.34\text{ s}$ for $(k=8, \alpha=0.9)$ and from $30.90\text{ s}$ to $6.20\text{ s}$ for $(k=16, \alpha=0.8)$.
+
+We also tested replacing the quartic bucket mapping $x^4$ with a cubic mapping $x^3$ at $1.50\times$ and $1.48\times$ space budgets across $n \in \{10^6, 10^7\}$.
+In all eight trials, $x^3$ increased the root bump rate by $5.5\times$ to $129\times$ (for instance, from $12{,}230$ to $66{,}939$ keys, or $5.47\times$, at $n=10^7, k=16, 1.50\times$, and from $0.00137\%$ to $0.103\%$ at $n=10^7, k=8, 1.50\times$).
+Thus $x^3$ did not improve on $x^4$ at either tested space budget; testing two preselected budgets on one key trace does not establish global optimality.
+
+\begin{table}[t]
+  \centering
+  \caption{End-to-end \texttt{SortBump} construction time for bit-identical AVX2 versus upstream scalar \texttt{k-PtrHash} (\texttt{9264c07}), median of three runs on CPU~3. All recursive fields and all $n$ lookups matched exactly.}
+  \label{tab:kphf}
+  \begin{tabular}{@{}rrrrrrr@{}}
+    \toprule
+    Keys ($n$) & $k$ & $\alpha$ & Scalar (ns/key) & AVX2 (ns/key) & Speedup & Bits/key \\
+    \midrule
+    $10^6$ & 8  & 0.9 & 231.55 & 47.14 & $4.91\times$ & 0.2314 \\
+    $10^6$ & 16 & 0.8 & 207.37 & 41.85 & $4.96\times$ & 0.0407 \\
+    $10^7$ & 8  & 0.9 & 266.80 & 60.17 & $4.43\times$ & 0.2313 \\
+    $10^7$ & 16 & 0.8 & 257.14 & 49.99 & $5.14\times$ & 0.0406 \\
+    $10^8$ & 8  & 0.9 & 313.66 & 83.36 & $3.76\times$ & 0.2313 \\
+    $10^8$ & 16 & 0.8 & 309.04 & 62.05 & $4.98\times$ & 0.0406 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Rebalanced Deterministic QuickHeap}
+
+\texttt{SimdQuickHeap}~\cite{breitling2026simdquickheap} adapts QuickHeap~\cite{navarro2010quickheap} by storing layer pivots contiguously for SIMD scanning and partitioning buckets with AVX2 or AVX-512 compress instructions.
+Its cache analysis assumes $O(\log n)$ active layers.
+However, the published key-only crate (\texttt{aeced38}) uses randomized \texttt{MedianOfM<3>} sampling (instantiating a fresh \texttt{fastrand::Rng} on each partition) and imposes no upper bound on layer depth.
+
+\subsection{Adversarial Linear Layer Growth}
+
+Consider a deterministic trace of $r = n / 32$ rounds: in round $i \ge 0$, push 17 copies of $-i$ and pop once, leaving $n/2$ keys, then scatter $n/2$ uniform pushes across $\{-r+1,\dots,0\}$.
+Because every fresh key lies strictly below all existing pivots, all 17 copies land in the active bottom bucket, exceeding the cutoff of 16.
+During partitioning under upstream's \texttt{SPLIT\_PIVOTS\_CUR\_AND\_NEXT} tie policy, even selecting $-i$ as pivot routes copies to both sides so at least two copies remain below the new pivot; a single pop cannot empty that layer.
+Each round therefore adds at least one permanent layer.
+At $n = 262{,}144$, upstream \texttt{SimdQuickHeap} grows to $10{,}194$ active layers ($20.97\text{ ns/op}$ combined, $22.20\text{ ns/op}$ during scatter pushes), violating the $O(\log n)$ layer premise.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_quickheap_perf_and_adversary.pdf}
+  \caption{(a) Pinned performance-core time of \texttt{i64} priority queues under \texttt{\#[inline(never)]} across seven rotated runs (bars show medians; whiskers show full min--max range). (b) Active layer count on the decreasing-duplicate trace from $n = 2^{12}$ to $2^{18}$.}
+  \label{fig:qh}
+\end{figure}
+
+\subsection{Design and Benchmarks}
+
+Our opt-in \texttt{BalancedSimdQuickHeap<T, S = Simd>} leaves existing \texttt{SimdQuickHeap} and \texttt{KvSimdQuickHeap} types unchanged while combining four mechanisms:
+\begin{enumerate}
+  \item A fast-path bottom-layer insertion that appends directly when the pushed key is at most the current bucket tail, skipping binary search.
+  \item A zero-RNG \texttt{DeterministicNinther} strategy using median-of-three for $n < 128$ and Tukey's nine-element ninther otherwise via \texttt{select\_unpredictable}.
+  \item An exact-median fallback via \texttt{select\_nth\_unstable\_by} whenever a SIMD partition leaves $\min(\lvert\text{high}\rvert, \lvert\text{low}\rvert) < \max(1, \lfloor n / 16 \rfloor)$, ensuring progress on all-equal keys and skewed inputs.
+  \item A 48-pivot cap: upon reaching 48 pivots, the adjacent inactive bucket pair with minimum combined size is coalesced, capping active layers at 48 so the initial 128-slot SIMD pivot buffer stays within capacity without reallocation (enforced by \texttt{assert!} on construction).
+\end{enumerate}
+
+Table~\ref{tab:qh} and Figure~\ref{fig:qh} present our seven-repetition pinned P-core comparison with \texttt{\#[inline(never)]} on both \texttt{push} and \texttt{pop}, benchmarking against both upstream default (\texttt{MedianOfM<3>}) and upstream \texttt{LayerSizeDependentPivot} (LSD) across six configurations (three workloads at $n = 2^{15}$ and $2^{20}$; \texttt{RandomConstantSize} extends the workloads in~\cite{breitling2026simdquickheap}).
+In an earlier three-repetition harness without \texttt{\#[inline(never)]} wrappers, \texttt{i64} \texttt{RandomConstantSize} at $2^{20}$ showed wide run-to-run overlap ($15.62$--$33.00$ versus $12.50$--$25.58\text{ ns/pair}$).
+In the seven-repetition pinned rerun (Table~\ref{tab:qh}), \texttt{BalancedSimdQuickHeap} records the lowest median in all six configurations, beating upstream default by $1.12\times$ to $1.27\times$ with zero range overlap across all 42 individual measurements.
+Against LSD, it is $1.03\times$ to $1.22\times$ faster in median, with clear separation on \texttt{RandomConstantSize} ($1.22\times$) and overlapping min--max ranges on the two $2^{20}$ rows ($1.03\times$--$1.05\times$, which should be treated as inconclusive).
+On the separate adversarial benchmark (without \texttt{\#[inline(never)]} wrappers) at $n = 262{,}144$, it caps depth at $48$ layers and reduces combined time from $20.97$ to $9.92\text{ ns/op}$ ($2.11\times$), though \texttt{std::collections::BinaryHeap} remains fastest on that trace at $6.86\text{ ns/op}$.
+(Integrating the same design into the upstream crate patch passed 176 unit tests and an AVX-512 compile check, measuring $1.09\times$ to $1.20\times$ versus default and $1.02\times$ to $1.18\times$ versus LSD; details are recorded in \texttt{patches/PR\_quickheap.md}.)
+
+\begin{table}[t]
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \caption{Pinned P-core (\texttt{taskset -c 3}) median time in ns per push/pop pair for \texttt{i64} queues over seven rotated runs under \texttt{\#[inline(never)]}. Ranges in parentheses are full min--max across the seven runs.}
+  \label{tab:qh}
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    Workload & $n$ & Default & LSD Pivot & Balanced & vs.\ Def / LSD \\
+    \midrule
+    MonotoneConst & $2^{15}$ & 23.57 (23.08--27.64) & 21.90 (21.63--26.67) & \textbf{20.98} (20.81--21.45) & $1.12\times$ / $1.04\times$ \\
+    MonotoneConst & $2^{20}$ & 27.57 (26.89--28.27) & 25.07 (24.90--25.95) & \textbf{23.93} (23.54--24.97) & $1.15\times$ / $1.05\times$ \\
+    HeapSort      & $2^{15}$ & 21.91 (21.22--23.01) & 20.41 (20.08--20.81) & \textbf{19.12} (18.72--19.41) & $1.15\times$ / $1.07\times$ \\
+    HeapSort      & $2^{20}$ & 27.76 (27.23--31.49) & 25.65 (22.87--26.33) & \textbf{24.83} (24.52--25.34) & $1.12\times$ / $1.03\times$ \\
+    RandomConst   & $2^{15}$ & 13.47 (13.11--13.85) & 12.86 (12.60--13.23) & \textbf{10.58} (10.37--10.68) & $1.27\times$ / $1.22\times$ \\
+    RandomConst   & $2^{20}$ & 14.84 (14.59--15.10) & 14.80 (14.35--15.10) & \textbf{12.13} (11.85--12.49) & $1.22\times$ / $1.22\times$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Dense Static Successor}
+
+The static search tree \texttt{STree16}~\cite{grootkoerkamp2025sst} lays out a 16-way B-tree in breadth-first order to answer general comparison-based successor queries over sorted 32-bit arrays using SIMD comparisons and software prefetching.
+When keys come from a dense 31-bit universe (such as the $250\text{M}$-key $1\text{ GB}$ and $10^9$-key $4\text{ GB}$ uniform benchmarks in~\cite{grootkoerkamp2025sst}) and only the successor value (not index or multiplicity) is required, a direct bit-vector representation avoids multi-level traversal.
+
+\subsection{Layout and Scope}
+
+\texttt{BitmapSucc480} partitions the $2^{31}$ universe into $4{,}473{,}925$ cache-line-aligned 64-byte records, occupying a fixed $286.33\text{ MB}$.
+Each 64-byte line stores 480 membership bits (seven 64-bit words plus one 32-bit word) covering keys $[480 b, 480 b + 479]$ together with a precomputed 32-bit \texttt{next\_key} holding the smallest present key $\ge 480(b+1)$ (or \texttt{u32::MAX} if none exists).
+A query for $q$ fetches a single cache line $b = \lfloor q / 480 \rfloor$ (computed via fixed-point reciprocal multiplication), masks off bits below $q \bmod 480$, locates the first nonempty word with AVX2, and returns either $480 b + \text{bit}$ or \texttt{next\_key} in one memory touch.
+Interleaving a 32-query software prefetch pipeline hides DRAM latency without the 7--8 dependent tree layers of \texttt{STree16} ($7$ layers at $1\text{ GB}$, $8$ layers at $4\text{ GB}$).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_successor_pareto.pdf}
+  \caption{(a) AVX2 wall time per query (inverse throughput) for extracted \texttt{STree16} (\texttt{e05b215}) versus prefetched \texttt{BitmapSucc480} across 10M random queries (median of three runs). (b) Memory footprint versus set size $N$, showing the $N \approx 71.6\text{M}$ space crossover.}
+  \label{fig:sst}
+\end{figure}
+
+This structure is strictly domain-specialized, not a general replacement for \texttt{STree16}.
+It requires 31-bit keys, collapses duplicate keys, does not return rank or array position, and pays a fixed $286.3\text{ MB}$ cost regardless of $N$.
+Its space crossover against 4-byte sorted arrays occurs at $N \approx 71.6\text{M}$ keys (Figure~\ref{fig:sst}b); throughput was measured only at $2.5 \times 10^8$ and $10^9$ keys, and sparse or 64-bit key sets remain the domain of comparison trees.
+
+\subsection{Head-to-Head Results}
+
+Our baseline extracts the left-max \texttt{STree16} constructor, interleaving dispatch, and hot loop from commit \texttt{e05b215} and ports its experimental portable-SIMD operations to stable-Rust AVX2 intrinsics (with adapter normalization charged to the tree and a sentinel appended when needed).
+All methods match \texttt{slice::partition\_point} across all $240\text{M}$ verified answers per size.
+Measured as total wall time from first worker start to last finish divided by total queries (inverse throughput), \texttt{BitmapSucc480} with distance-32 prefetching reduces 4~GB memory footprint by $14.88\times$ ($286.3\text{ MB}$ versus $4.26\text{ GB}$) and improves median wall time per query by $3.63\times$ single-threaded ($8.90$ versus $32.29\text{ ns/query}$) and $2.75\times$ on six pinned threads ($3.41$ versus $9.36\text{ ns/query}$; Table~\ref{tab:sst}).
+At 1~GB ($250\text{M}$ keys), it achieves $2.07\times$ single-threaded and $1.92\times$ six-threaded speedup in $3.75\times$ less memory.
+
+Two additional negative experiments were excluded from our recommendations.
+First, a 24-bit prefix-directory hybrid (\texttt{InterpSTree}) was slower than \texttt{STree16} on every row ($37.7$--$64.8\text{ ns/query}$ single-threaded).
+Second, a compact three-counter rank layout (\texttt{QuadRank3C}, storing three 16-bit deltas per 232-symbol block and reconstructing the fourth count by subtraction) cut \texttt{QuadRank} index overhead by $27.55\%$ ($14.40\%$ to $10.43\%$, matching all $480\text{M}$ verified \texttt{rank1} queries), but failed both AVX2 and native Pareto tests because extra scalar arithmetic slowed single-thread queries (for example, unprefetched \texttt{rank4} increased from $27.44$ to $43.50\text{ ns/query}$).
+
+\begin{table}[t]
+  \centering
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \caption{AVX2 static successor comparison over 10M uniform 31-bit queries (median wall time in ns/query across three runs; all 240M answers per size matched \texttt{slice::partition\_point}).}
+  \label{tab:sst}
+  \begin{tabular}{@{}rrrrrr@{}}
+    \toprule
+    Keys ($N$) & Threads & STree16 (ns/q) & Bitmap pf=0 & Bitmap pf=32 & Speedup \\
+    \midrule
+    $2.5 \times 10^8$ (1 GB) & 1 & 18.35 & 27.49 & \textbf{8.88} & $2.07\times$ \\
+    $2.5 \times 10^8$ (1 GB) & 6 & 5.03  & 6.06  & \textbf{2.62} & $1.92\times$ \\
+    $1.0 \times 10^9$ (4 GB) & 1 & 32.29 & 28.20 & \textbf{8.90} & $3.63\times$ \\
+    $1.0 \times 10^9$ (4 GB) & 6 & 9.36  & 9.56  & \textbf{3.41} & $2.75\times$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Related Work}
+
+\textbf{Minimal and $k$-perfect hashing.}
+PtrHash~\cite{grootkoerkamp2025ptrhash} achieves RAM-throughput minimal perfect hashing by mapping keys to skewed buckets and scanning small 8-bit pilots.
+Groot Koerkamp et al.~\cite{grootkoerkamp2026kphf} extend this paradigm to non-minimal $k$-perfect hashing, deriving tight information-theoretic space lower bounds and demonstrating fast static hash sets at $10^8$ keys.
+Our AVX2 scorer keeps their exact \texttt{SortBump} algorithm and output untouched while accelerating the inner seed-scoring loop.
+
+\textbf{Cache-efficient priority queues.}
+Sequence heaps~\cite{sanders2000sequence} and QuickHeaps~\cite{navarro2010quickheap} reduce cache misses compared to binary heaps by batching keys in multi-level arrays.
+\texttt{SimdQuickHeap}~\cite{breitling2026simdquickheap} vectorizes pivot lookup and bucket partitioning; its accompanying development crate explores adaptive pivot sampling and periodic rebalancing.
+Our \texttt{BalancedSimdQuickHeap} packages a deterministic ninther, exact-median skew protection, and a fixed 48-layer merge bound into a minimal key-only API alongside the existing heap types.
+
+\textbf{Static ordered search.}
+Array layouts such as Eytzinger and $B$-tree layouts~\cite{khuong2017array} substantially outperform textbook binary search, and SIMD-accelerated 16-way static search trees~\cite{grootkoerkamp2025sst} combine branchless node search with batched prefetching.
+In dense bounded-universe regimes, cache-line bitmaps with precomputed next-line pointers eliminate multi-level pointer chasing at the cost of generality, complementing comparison-based trees rather than superseding them.
+
+\section{Conclusion and Discussion}
+
+Three practical lessons emerge from these single-machine AVX2 experiments.
+First, data-parallel scoring of contiguous shift offsets in \texttt{k-PtrHash} delivers a $3.76\times$--$5.14\times$ construction speedup with zero algorithmic trade-off and strict bit-identity through $10^8$ keys.
+Second, removing per-partition RNG construction, guarding skewed splits with exact selection, and bounding layer count at 48 improves common-case time over default \texttt{SimdQuickHeap} ($1.12\times$--$1.27\times$ under \texttt{\#[inline(never)]}, and $1.03\times$--$1.22\times$ versus \texttt{LayerSizeDependentPivot} with overlapping ranges at $1.03\times$--$1.05\times$) while eliminating an adversarial $O(n)$-layer failure mode (reducing combined time from $20.97$ to $9.92\text{ ns/op}$, though \texttt{BinaryHeap} remains faster at $6.86\text{ ns/op}$).
+Third, on dense 31-bit workloads ($N \in \{2.5 \times 10^8, 10^9\}$, well above the $71.6\text{M}$ space crossover), a single prefetched cache-line bitmap lookup beats an eight-layer extracted SIMD search tree by $3.63\times$ in single-thread inverse throughput ($2.75\times$ on six threads) and $14.88\times$ less RAM, provided rank and multiplicity are not needed.
+
+Both backwards-compatible upstream patches (\texttt{kphf-avx2-scoring.patch} and \texttt{quickheap-balanced.patch}), PR descriptions, and all frozen benchmark JSON receipts are archived on Zenodo (\href{https://doi.org/10.5281/zenodo.25392133}{DOI~10.5281/zenodo.25392133}) and GitHub (\url{https://github.com/hamiltoneyeinc/simd-hash-heap-succ}).
+Future work includes evaluating AVX-512 and ARM NEON ports of the \texttt{kphf} shift scorer and measuring \texttt{BalancedSimdQuickHeap} inside graph workloads such as Dijkstra and Jarn\'ik--Prim across multiple CPU microarchitectures.
+
+\bibliographystyle{plain}
+\bibliography{refs}
+
+\end{document}

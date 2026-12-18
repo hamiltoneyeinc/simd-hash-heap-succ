@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+title: "Engineering Notes on Three SIMD Data-Structure Kernels: Bit-Identical k-PtrHash Construction, Rebalanced QuickHeaps, and Dense 31-Bit Static Successor Search"
+message: "If you use this technical note, the upstream Rust patches, or the benchmark receipts, please cite this work."
+type: software
+version: "1.0.0"
+doi: "10.5281/zenodo.25392133"
+date-released: "2026-12-18"
+license: CC-BY-4.0
+repository-code: "https://github.com/hamiltoneyeinc/simd-hash-heap-succ"
+url: "https://hamiltoneyeinc.github.io/posts/simd-hash-heap-succ-20261218/"
+authors:
+  - family-names: Hamilton
+    given-names: Christopher
+    orcid: "https://orcid.org/0009-0007-5367-8615"
+    affiliation: "Independent Researcher"
+keywords:
+  - AVX2
+  - SIMD
+  - k-perfect hashing
+  - priority queues
+  - QuickHeap
+  - static search trees
+  - Rust
+  - algorithm engineering
